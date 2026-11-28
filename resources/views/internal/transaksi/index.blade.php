@@ -3,16 +3,28 @@
 @section('judul', 'Transaksi')
 
 @section('konten')
-    <h1>Transaksi Tiket &amp; Paket</h1>
-
-    @if (session('peran') === 'tix')
-        <div class="aksi-baris" style="margin-top:-.5rem; margin-bottom:1rem;">
-            <a href="{{ route('internal.transaksi.create') }}" class="btn">+ Transaksi Baru</a>
+    <div class="page-head">
+        <div>
+            <div class="breadcrumb">Internal</div>
+            <h1>Transaksi Tiket &amp; Paket</h1>
         </div>
-    @endif
+        @if (session('peran') === 'tix')
+            <a href="{{ route('internal.transaksi.create') }}" class="btn btn-primary">
+                <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
+                Transaksi Baru
+            </a>
+        @endif
+    </div>
 
-    <div class="tabel-bungkus">
-        <table>
+    <div class="toolbar">
+        <div class="search">
+            <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+            <input type="search" id="cari-transaksi" placeholder="Cari kode atau nama pelanggan..." aria-label="Cari transaksi">
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <table class="table" id="tabel-transaksi">
             <thead>
                 <tr>
                     <th>Kode</th>
@@ -23,33 +35,55 @@
                     <th>Ringkasan Item</th>
                     <th>Total</th>
                     @if (session('peran') === 'tix')
-                        <th>Aksi</th>
+                        <th class="actions">Aksi</th>
                     @endif
                 </tr>
             </thead>
             <tbody>
                 @forelse ($transaksi as $t)
                     <tr>
-                        <td>{{ $t->id_transaksi }}</td>
+                        <td class="mono">{{ $t->id_transaksi }}</td>
                         <td>{{ $t->nama_pelanggan }}</td>
                         <td>{{ $t->waktu_transaksi }}</td>
                         <td>{{ $t->kanal_pemesanan }}</td>
                         <td>{{ $t->metode_bayar }}</td>
                         <td>{{ $t->ringkasan }}</td>
-                        <td>Rp {{ number_format($t->total, 0, ',', '.') }}</td>
+                        <td class="num">Rp {{ number_format($t->total, 0, ',', '.') }}</td>
                         @if (session('peran') === 'tix')
-                            <td>
-                                <div style="display:flex; gap:.4rem;">
-                                    <a class="btn btn-kecil btn-outline" href="{{ route('internal.transaksi.edit', $t->id_transaksi) }}">Ubah</a>
-                                    <a class="btn btn-kecil btn-bahaya" href="{{ route('internal.transaksi.konfirmasi_hapus', $t->id_transaksi) }}">Hapus</a>
-                                </div>
+                            <td class="actions">
+                                <a class="btn btn-ghost btn-icon btn-sm" href="{{ route('internal.transaksi.edit', $t->id_transaksi) }}" aria-label="Ubah transaksi {{ $t->id_transaksi }}">
+                                    <svg class="icon" aria-hidden="true"><use href="#i-pencil"></use></svg>
+                                </a>
+                                <a class="btn btn-ghost btn-icon btn-sm" href="{{ route('internal.transaksi.konfirmasi_hapus', $t->id_transaksi) }}" aria-label="Hapus transaksi {{ $t->id_transaksi }}" style="color:var(--danger);">
+                                    <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
+                                </a>
                             </td>
                         @endif
                     </tr>
                 @empty
-                    <tr><td colspan="8">Belum ada data transaksi.</td></tr>
+                    <tr><td colspan="8">
+                        <div class="empty">
+                            <svg class="icon" aria-hidden="true"><use href="#i-inbox"></use></svg>
+                            <p>Belum ada data transaksi.</p>
+                        </div>
+                    </td></tr>
                 @endforelse
             </tbody>
         </table>
     </div>
+
+    <script>
+    (function () {
+        var input = document.getElementById("cari-transaksi");
+        var tabel = document.getElementById("tabel-transaksi");
+        if (!input || !tabel) return;
+        var baris = tabel.querySelectorAll("tbody tr");
+        input.addEventListener("input", function () {
+            var kata = input.value.toLowerCase();
+            baris.forEach(function (tr) {
+                tr.style.display = tr.textContent.toLowerCase().indexOf(kata) > -1 ? "" : "none";
+            });
+        });
+    })();
+    </script>
 @endsection

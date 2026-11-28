@@ -64,11 +64,14 @@ class AuthController extends Controller
             return back()->with('pesan_error', 'Departemen karyawan ini belum dipetakan ke peran aplikasi.');
         }
 
+        $namaDepartemen = DB::table('departemen')->where('id_departemen', $karyawan->id_departemen)->value('nama_departemen');
+
         $request->session()->regenerate();
         session([
             'id_karyawan' => $karyawan->id_karyawan,
             'nama' => $karyawan->nama,
             'id_departemen' => $karyawan->id_departemen,
+            'nama_departemen' => $namaDepartemen,
             'peran' => $peran,
         ]);
 

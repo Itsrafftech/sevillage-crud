@@ -3,31 +3,40 @@
 @section('judul', 'Dashboard Front Office')
 
 @section('konten')
-    <h1>Dashboard Front Office</h1>
-
-    <div class="grid-statistik">
-        <div class="statistik">
-            <div class="label">Menunggu Pembayaran</div>
-            <div class="nilai">{{ $menungguBayar }}</div>
-        </div>
-        <div class="statistik">
-            <div class="label">Dibayar, Belum Check-in</div>
-            <div class="nilai">{{ $dibayarBelumCheckin }}</div>
-        </div>
-        <div class="statistik">
-            <div class="label">Sedang Menginap</div>
-            <div class="nilai">{{ $sedangMenginap }}</div>
-        </div>
-        <div class="statistik">
-            <div class="label">Unit Perawatan</div>
-            <div class="nilai">{{ $unitPerawatan }}</div>
+    <div class="page-head">
+        <div>
+            <div class="breadcrumb">Dashboard</div>
+            <h1>Dashboard Front Office</h1>
         </div>
     </div>
 
-    <div class="panel">
+    <div class="grid grid-4" style="margin-bottom:var(--s-5);">
+        <div class="stat is-warn">
+            <span class="label">Menunggu Pembayaran</span>
+            <span class="value">{{ $menungguBayar }}</span>
+            <span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="#i-wallet"></use></svg></span>
+        </div>
+        <div class="stat">
+            <span class="label">Dibayar, Belum Check-in</span>
+            <span class="value">{{ $dibayarBelumCheckin }}</span>
+            <span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="#i-calendar-check"></use></svg></span>
+        </div>
+        <div class="stat">
+            <span class="label">Sedang Menginap</span>
+            <span class="value">{{ $sedangMenginap }}</span>
+            <span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="#i-moon"></use></svg></span>
+        </div>
+        <div class="stat is-pink">
+            <span class="label">Unit Perawatan</span>
+            <span class="value">{{ $unitPerawatan }}</span>
+            <span class="stat-icon"><svg class="icon" aria-hidden="true"><use href="#i-wrench"></use></svg></span>
+        </div>
+    </div>
+
+    <div class="card">
         <h3>Perlu Ditindaklanjuti</h3>
-        <div class="tabel-bungkus">
-            <table>
+        <div class="table-wrap">
+            <table class="table">
                 <thead>
                     <tr>
                         <th>Kode</th>
@@ -36,22 +45,31 @@
                         <th>Check-in</th>
                         <th>Check-out</th>
                         <th>Status</th>
-                        <th>Aksi</th>
+                        <th class="actions">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($perluDitindaklanjuti as $r)
                         <tr>
-                            <td>{{ $r->id_reservasi }}</td>
+                            <td class="mono">{{ $r->id_reservasi }}</td>
                             <td>{{ $r->nama_pelanggan }}</td>
                             <td>{{ $r->nama_layanan }} #{{ $r->no_unit }}</td>
                             <td>{{ $r->tgl_check_in }}</td>
                             <td>{{ $r->tgl_check_out }}</td>
                             <td>@include('partials.badge-status', ['status' => $r->status_reservasi])</td>
-                            <td><a class="btn btn-kecil btn-outline" href="{{ route('internal.reservasi.edit', $r->id_reservasi) }}">Ubah</a></td>
+                            <td class="actions">
+                                <a class="btn btn-ghost btn-icon btn-sm" href="{{ route('internal.reservasi.edit', $r->id_reservasi) }}" aria-label="Ubah reservasi {{ $r->id_reservasi }}">
+                                    <svg class="icon" aria-hidden="true"><use href="#i-pencil"></use></svg>
+                                </a>
+                            </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7">Tidak ada reservasi yang perlu ditindaklanjuti.</td></tr>
+                        <tr><td colspan="7">
+                            <div class="empty">
+                                <svg class="icon" aria-hidden="true"><use href="#i-inbox"></use></svg>
+                                <p>Tidak ada reservasi yang perlu ditindaklanjuti.</p>
+                            </div>
+                        </td></tr>
                     @endforelse
                 </tbody>
             </table>

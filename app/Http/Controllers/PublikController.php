@@ -56,7 +56,13 @@ class PublikController extends Controller
             $p->tarif_weekend = TarifService::hargaBerlaku($p->id_layanan, 'Weekend');
         }
 
-        return view('publik.beranda', compact('tipePenginapan', 'tiketMasuk', 'paket'));
+        $statJumlahUnit = DB::table('unit_penginapan')->count();
+        $statTiketAktif = DB::table('tiket')->where('status_tiket', 'Aktif')->count();
+        $statPaket = DB::table('paket')->count();
+
+        return view('publik.beranda', compact(
+            'tipePenginapan', 'tiketMasuk', 'paket', 'statJumlahUnit', 'statTiketAktif', 'statPaket'
+        ));
     }
 
     // -------------------------------------------------------------
@@ -72,9 +78,20 @@ class PublikController extends Controller
             ->select('tp.id_layanan', 'l.nama_layanan', 'tp.kapasitas')
             ->get();
 
+        $tarifMap = [];
+        foreach ($tipeList as $t) {
+            $tarifMap[$t->id_layanan] = [
+                'weekday' => TarifService::hargaBerlaku($t->id_layanan, 'Weekday'),
+                'weekend' => TarifService::hargaBerlaku($t->id_layanan, 'Weekend'),
+            ];
+        }
+
         return view('publik.pesan', [
             'tipeList' => $tipeList,
+            'tarifMap' => $tarifMap,
             'tipeTerpilih' => $request->query('tipe'),
+            'checkInTerpilih' => $request->query('checkin'),
+            'checkOutTerpilih' => $request->query('checkout'),
         ]);
     }
 
