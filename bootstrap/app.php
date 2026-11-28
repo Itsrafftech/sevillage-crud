@@ -13,6 +13,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Vercel (dan reverse proxy lain di depan FrankenPHP) meneruskan request
+        // lewat header X-Forwarded-*. Percayai semua proxy di depan aplikasi
+        // supaya Request::isSecure()/url()/Request::ip() mengenali HTTPS &
+        // alamat klien asli dengan benar, bukan dari proxy.
+        $middleware->trustProxies(at: '*');
+
         $middleware->alias([
             'login' => CekLogin::class,
             'peran' => CekPeran::class,

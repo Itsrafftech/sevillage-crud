@@ -68,6 +68,101 @@ Lalu buka `http://127.0.0.1:8000`.
 **Jangan jalankan `php artisan migrate`** - skema database sepenuhnya berasal
 dari `db/01_struktur_dan_data.sql` dan tidak boleh diubah.
 
+## Deploy ke Vercel (Docker + FrankenPHP)
+
+Aplikasi ini bisa di-deploy ke Vercel sebagai Container Function memakai
+[FrankenPHP](https://frankenphp.dev/), mengikuti panduan resmi Vercel:
+[Deploy Laravel on Vercel with Docker](https://vercel.com/kb/guide/laravel-php-with-docker)
+dan [Deploy PHP on Vercel with Docker](https://vercel.com/kb/guide/deploy-php-on-vercel-with-docker).
+
+File yang dipakai untuk deploy ini (sudah ada di root repo):
+
+| File | Fungsi |
+|---|---|
+| `Dockerfile.vercel` | Image produksi (FrankenPHP + PHP 8.4 + ekstensi `pdo_pgsql`). |
+| `Caddyfile` | Konfigurasi web server Caddy/FrankenPHP (document root `public/`). |
+| `vercel.json` | Mendaftarkan `Dockerfile.vercel` sebagai service container + rewrite semua path ke service tersebut. |
+| `.dockerignore` | Mencegah `.env`, `vendor/`, `node_modules/`, dll ikut masuk ke image. |
+
+**Catatan penting**: Dockerfile ini **tidak** menjalankan `php artisan migrate`
+dan **tidak** meng-cache config (`php artisan config:cache`) saat build - sesuai
+instruksi, skema database tidak boleh diubah oleh aplikasi, dan variabel
+lingkungan Vercel baru tersedia saat container jalan (runtime), bukan saat
+image dibangun. Yang di-cache saat build hanya `event`, `view`, dan `route`
+(tidak bergantung pada env runtime).
+
+### 1. Siapkan database (Neon)
+
+Buat project & database PostgreSQL di [Neon](https://neon.tech), lalu impor
+skema Fase 3 **satu kali** sebelum deploy pertama (bukan lewat aplikasi):
+
+```powershell
+psql "postgresql://<user>:<password>@<host>/<database>?sslmode=require" -f db/01_struktur_dan_data.sql
+```
+
+### 2. Generate APP_KEY
+
+```powershell
+php artisan key:generate --show
+```
+
+Simpan nilainya (`base64:...`) - ini dipakai untuk environment variable
+`APP_KEY` di langkah berikutnya. Jangan commit nilai ini ke repo.
+
+### 3. Isi Environment Variables di Vercel
+
+Lewat **Project Settings -> Environment Variables** di dashboard Vercel, atau
+`vercel env add <NAMA>`:
+
+| Variabel | Contoh nilai | Keterangan |
+|---|---|---|
+| `APP_KEY` | `base64:...` | Hasil langkah 2. Wajib, pakai nilai yang sama tiap redeploy di environment yang sama. |
+| `APP_ENV` | `production` | |
+| `APP_DEBUG` | `false` | Wajib `false` di production. |
+| `APP_URL` | `https://nama-project.vercel.app` | URL deployment (dipakai untuk generate link absolut). |
+| `DB_CONNECTION` | `pgsql` | |
+| `DB_URL` | `postgresql://user:pass@host/db?sslmode=require` | Connection string Neon (bisa dipakai sebagai pengganti `DB_HOST`/`DB_PORT`/`DB_DATABASE`/`DB_USERNAME`/`DB_PASSWORD` terpisah). |
+| `DB_SSLMODE` | `require` | Wajib untuk Neon bila memakai variabel terpisah, bukan `DB_URL`. |
+| `SESSION_DRIVER` | `cookie` | Sudah di-set default di `Dockerfile.vercel`; tidak perlu menulis session ke disk. |
+| `SESSION_SECURE_COOKIE` | `true` | Supaya cookie session hanya dikirim lewat HTTPS. |
+| `CACHE_STORE` | `array` | Sudah default di image. Cache tidak persisten antar instance/request (aplikasi ini tidak bergantung pada cache untuk logika bisnis). |
+| `LOG_CHANNEL` | `stderr` | Sudah default di image; log masuk ke Vercel Runtime Logs, tidak menulis file. |
+| `QUEUE_CONNECTION` | `sync` | Sudah default di image; tidak ada queue worker terpisah. |
+
+Variabel `APP_ENV`, `APP_DEBUG`, `SESSION_DRIVER`, `CACHE_STORE`,
+`LOG_CHANNEL`, dan `QUEUE_CONNECTION` sudah punya nilai default yang sesuai di
+`Dockerfile.vercel`; menambahkannya di Vercel hanya diperlukan bila ingin
+menimpanya. `APP_KEY`, `APP_URL`, dan kredensial database **wajib** diisi
+sendiri karena tidak ada nilai aman yang bisa di-default di dalam image.
+
+### 4. Deploy
+
+```powershell
+vercel deploy --prod
+```
+
+(jalankan tanpa `--prod` untuk preview deployment, atau hubungkan repo Git ke
+project Vercel untuk deploy otomatis setiap push - pastikan `Dockerfile.vercel`,
+`Caddyfile`, dan `vercel.json` tetap berada di root repo).
+
+Setelah deploy, cek health endpoint bawaan Laravel:
+
+```powershell
+curl --fail https://nama-project.vercel.app/up
+```
+
+### Batasan arsitektur ini (bawaan Vercel Container + FrankenPHP)
+
+- Filesystem container tidak persisten dan tidak dibagi antar instance -
+  karena itu session dipindah ke cookie (`SESSION_DRIVER=cookie`) dan cache ke
+  memori per-request (`CACHE_STORE=array`), bukan ke file di `storage/`.
+- Tidak ada proses queue worker/scheduler yang berjalan terus-menerus;
+  `QUEUE_CONNECTION=sync` menjalankan job langsung saat request (sesuai
+  kebutuhan aplikasi ini yang memang tidak memakai queue).
+- Jalankan `php artisan migrate --force` (bila suatu saat dipakai) sebagai
+  langkah rilis terpisah di CI, **bukan** di dalam container saat start,
+  supaya tidak dijalankan berulang oleh banyak instance sekaligus.
+
 ## Keterbatasan & Asumsi
 
 - **Autentikasi disederhanakan.** Skema Fase 3 tidak memuat tabel/kolom
