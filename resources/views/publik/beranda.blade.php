@@ -67,7 +67,9 @@
             <div class="grid grid-3">
                 @forelse ($tipePenginapan as $t)
                     <article class="card card-hover relative">
-                        <div class="card-media" aria-hidden="true"></div>
+                        <div class="card-media" aria-hidden="true">
+                            <svg class="icon" aria-hidden="true"><use href="#i-bed"></use></svg>
+                        </div>
                         <h3 class="card-title">{{ $t->nama_layanan }}</h3>
                         <div class="row text-sm text-muted">
                             <svg class="icon" aria-hidden="true" style="width:16px;height:16px;"><use href="#i-users"></use></svg>
@@ -113,8 +115,8 @@
             <div class="grid grid-4">
                 @forelse ($tiketMasuk as $t)
                     <article class="card card-hover">
-                        <div class="card-media" aria-hidden="true" style="aspect-ratio:16/9;">
-                            <svg class="icon" aria-hidden="true" style="width:32px;height:32px;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--teal);"><use href="#i-ticket"></use></svg>
+                        <div class="card-media" aria-hidden="true">
+                            <svg class="icon" aria-hidden="true"><use href="#i-ticket"></use></svg>
                         </div>
                         <h3 class="card-title">{{ $t->nama_layanan }}</h3>
                         <div class="card-foot" style="border-top:none; margin-top:var(--s-2); padding-top:0;">
@@ -147,8 +149,8 @@
                 @forelse ($paket as $p)
                     <article class="card card-hover relative">
                         <span class="ribbon">Min {{ $p->min_pax }} orang</span>
-                        <div class="card-media" aria-hidden="true">
-                            <svg class="icon" aria-hidden="true" style="width:36px;height:36px;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--pink-ink);"><use href="#i-package"></use></svg>
+                        <div class="card-media is-pink" aria-hidden="true">
+                            <svg class="icon" aria-hidden="true"><use href="#i-package"></use></svg>
                         </div>
                         <h3 class="card-title">{{ $p->nama_layanan }}</h3>
                         <ul class="chips">

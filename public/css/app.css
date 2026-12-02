@@ -174,11 +174,14 @@ small, .text-muted { color: var(--muted); }
 .card-hover:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
 .card-title { font-size: var(--fs-lg); margin-bottom: var(--s-1); }
 .card-media {
+  position: relative; display: grid; place-items: center;
   margin: calc(var(--s-5) * -1) calc(var(--s-5) * -1) var(--s-4);
   aspect-ratio: 16 / 10; border-radius: var(--radius) var(--radius) 0 0; overflow: hidden;
   background: linear-gradient(135deg, var(--mint), var(--blush));
 }
 .card-media img { width: 100%; height: 100%; object-fit: cover; }
+.card-media .icon { width: 48px; height: 48px; color: var(--teal); opacity: .55; }
+.card-media.is-pink .icon { color: var(--pink-ink); }
 .card-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3);
   border-top: 1px dashed var(--line); margin-top: var(--s-4); padding-top: var(--s-4); }
 .price { font-weight: 800; font-size: var(--fs-lg); color: var(--teal); }
@@ -191,7 +194,7 @@ small, .text-muted { color: var(--muted); }
 }
 .chip-pink { background: var(--blush); color: var(--pink-ink); }
 .ribbon {
-  position: absolute; top: var(--s-4); left: var(--s-4);
+  position: absolute; top: var(--s-4); left: var(--s-4); z-index: 1;
   background: var(--white); color: var(--pink-ink); font-size: var(--fs-xs); font-weight: 700;
   padding: 4px 10px; border-radius: var(--radius-pill); box-shadow: var(--shadow-sm);
 }
