@@ -33,8 +33,11 @@
                                     data-weekend="{{ $l->tarif_weekend ?? 0 }}"
                                     data-min-pax="{{ $l->min_pax ?? 1 }}"
                                     @selected(old('id_layanan', $layananTerpilih) == $l->id_layanan)>
-                                    [{{ $l->jenis_layanan }}] {{ $l->nama_layanan }}
-                                    @if ($l->jenis_layanan === 'Paket') (min {{ $l->min_pax }} orang) @endif
+                                    @if ($l->jenis_layanan === 'Paket')
+                                        [{{ $l->jenis_layanan }}] {{ $l->nama_layanan }} (min {{ $l->min_pax }} orang)
+                                    @else
+                                        {{ $l->nama_layanan }}
+                                    @endif
                                 </option>
                             @endforeach
                         </select>

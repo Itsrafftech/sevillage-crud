@@ -15,7 +15,7 @@
                         Pesan Penginapan
                         <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
                     </a>
-                    <a href="{{ route('publik.tiket') }}" class="btn btn-secondary">Beli Tiket</a>
+                    <a href="{{ route('publik.tiket') }}" class="btn btn-secondary">Beli Tiket Wisata</a>
                 </div>
 
                 <div class="stats-inline">
@@ -88,7 +88,9 @@
                         <div class="card-foot">
                             <div>
                                 <span class="price">Rp {{ number_format($t->tarif_weekday ?? 0, 0, ',', '.') }}</span>
-                                <div class="text-sm text-muted">Weekend Rp {{ number_format($t->tarif_weekend ?? 0, 0, ',', '.') }}/malam</div>
+                                @if (($t->tarif_weekend ?? 0) !== ($t->tarif_weekday ?? 0))
+                                    <div class="text-sm text-muted">Weekend Rp {{ number_format($t->tarif_weekend ?? 0, 0, ',', '.') }}/malam</div>
+                                @endif
                             </div>
                             <a href="{{ route('publik.pesan', ['tipe' => $t->id_layanan]) }}" class="btn btn-outline btn-sm">Pesan</a>
                         </div>
@@ -118,7 +120,9 @@
                         <div class="card-foot" style="border-top:none; margin-top:var(--s-2); padding-top:0;">
                             <div>
                                 <span class="price">Rp {{ number_format($t->tarif_weekday ?? 0, 0, ',', '.') }}</span>
-                                <div class="text-sm text-muted">Weekend Rp {{ number_format($t->tarif_weekend ?? 0, 0, ',', '.') }}</div>
+                                @if (($t->tarif_weekend ?? 0) !== ($t->tarif_weekday ?? 0))
+                                    <div class="text-sm text-muted">Weekend Rp {{ number_format($t->tarif_weekend ?? 0, 0, ',', '.') }}</div>
+                                @endif
                             </div>
                         </div>
                         <a href="{{ route('publik.tiket', ['layanan' => $t->id_layanan]) }}" class="btn btn-primary btn-block" style="margin-top:var(--s-3);">Beli</a>
@@ -154,7 +158,9 @@
                         <div class="card-foot">
                             <div>
                                 <span class="price">Rp {{ number_format($p->tarif_weekday ?? 0, 0, ',', '.') }}<small> /orang</small></span>
-                                <div class="text-sm text-muted">Weekend Rp {{ number_format($p->tarif_weekend ?? 0, 0, ',', '.') }}/orang</div>
+                                @if (($p->tarif_weekend ?? 0) !== ($p->tarif_weekday ?? 0))
+                                    <div class="text-sm text-muted">Weekend Rp {{ number_format($p->tarif_weekend ?? 0, 0, ',', '.') }}/orang</div>
+                                @endif
                             </div>
                             <a href="{{ route('publik.tiket', ['layanan' => $p->id_layanan]) }}" class="btn btn-outline btn-sm">Pesan</a>
                         </div>

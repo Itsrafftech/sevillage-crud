@@ -29,7 +29,7 @@
             <nav class="nav" id="navUtama" aria-label="Navigasi utama">
                 <a href="{{ route('publik.beranda') }}" @if(request()->routeIs('publik.beranda')) aria-current="page" @endif>Beranda</a>
                 <a href="{{ route('publik.pesan') }}" @if(request()->routeIs('publik.pesan')) aria-current="page" @endif>Pesan Penginapan</a>
-                <a href="{{ route('publik.tiket') }}" @if(request()->routeIs('publik.tiket')) aria-current="page" @endif>Beli Tiket</a>
+                <a href="{{ route('publik.tiket') }}" @if(request()->routeIs('publik.tiket')) aria-current="page" @endif>Beli Tiket Wisata</a>
                 <a href="{{ route('publik.cek') }}" @if(request()->routeIs('publik.cek')) aria-current="page" @endif>Cek Reservasi</a>
                 <a href="{{ route('internal.login') }}" @if(request()->routeIs('internal.*')) aria-current="page" @endif>Login Staf</a>
             </nav>

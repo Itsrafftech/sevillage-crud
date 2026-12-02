@@ -36,7 +36,11 @@
                         <option value="">-- Pilih tiket/paket --</option>
                         @foreach ($layananList as $l)
                             <option value="{{ $l->id_layanan }}" @selected(old('id_layanan') == $l->id_layanan)>
-                                [{{ $l->jenis_layanan }}] {{ $l->nama_layanan }}
+                                @if ($l->jenis_layanan === 'Paket')
+                                    [{{ $l->jenis_layanan }}] {{ $l->nama_layanan }}
+                                @else
+                                    {{ $l->nama_layanan }}
+                                @endif
                             </option>
                         @endforeach
                     </select>
