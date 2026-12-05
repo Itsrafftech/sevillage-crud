@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Internal;
 use App\Http\Controllers\Controller;
 use App\Services\IdService;
 use App\Services\PesanErrorService;
+use App\Services\TarifService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +15,8 @@ class ReservasiController extends Controller
     protected array $statusList = ['Dipesan', 'Dibayar', 'Check-in', 'Selesai', 'Dibatalkan'];
 
     protected array $kanalList = ['Loket', 'WhatsApp', 'Tiket.com'];
+
+    protected array $metodeList = ['Tunai', 'Transfer', 'Debit'];
 
     public function index()
     {
@@ -63,7 +66,9 @@ class ReservasiController extends Controller
                     'jumlah_tamu' => $data['jumlah_tamu'],
                     'jenis_kendaraan' => $data['jenis_kendaraan'] ?: null,
                     'kanal_pemesanan' => $data['kanal_pemesanan'],
-                    'status_reservasi' => $data['status_reservasi'],
+                    // Reservasi baru selalu berstatus Dipesan; status lain hanya
+                    // boleh dicapai lewat transisi di update()/tandaiDibayar().
+                    'status_reservasi' => 'Dipesan',
                 ]);
             });
         } catch (QueryException $e) {
@@ -105,20 +110,44 @@ class ReservasiController extends Controller
             return $data;
         }
 
+        $opsiStatus = $this->transisiUntuk($reservasiLama->status_reservasi);
+        $statusBaru = $request->input('status_reservasi');
+
+        if (! $statusBaru || ! in_array($statusBaru, $opsiStatus, true)) {
+            return back()->withInput()->with('pesan_error',
+                'Perubahan status '.$reservasiLama->status_reservasi.' -> '.$statusBaru.' tidak diizinkan.');
+        }
+
         try {
-            DB::transaction(function () use ($data, $id) {
+            DB::transaction(function () use ($data, $id, $reservasiLama, $statusBaru) {
+                // Karyawan pencatat asli tidak ditimpa saat reservasi diubah.
                 DB::table('reservasi_penginapan')->where('id_reservasi', $id)->update([
                     'id_pelanggan' => $data['id_pelanggan'],
                     'id_layanan' => $data['id_layanan'],
                     'no_unit' => $data['no_unit'],
-                    'id_karyawan' => session('id_karyawan'),
                     'tgl_check_in' => $data['tgl_check_in'],
                     'tgl_check_out' => $data['tgl_check_out'],
                     'jumlah_tamu' => $data['jumlah_tamu'],
                     'jenis_kendaraan' => $data['jenis_kendaraan'] ?: null,
                     'kanal_pemesanan' => $data['kanal_pemesanan'],
-                    'status_reservasi' => $data['status_reservasi'],
+                    'status_reservasi' => $statusBaru,
                 ]);
+
+                // Sinkronkan status unit supaya okupansi di dashboard Manajer berubah.
+                if ($statusBaru === 'Check-in') {
+                    DB::table('unit_penginapan')
+                        ->where('id_layanan', $data['id_layanan'])
+                        ->where('no_unit', $data['no_unit'])
+                        ->where('status_unit', '!=', 'Perawatan')
+                        ->update(['status_unit' => 'Terisi']);
+                } elseif ($reservasiLama->status_reservasi === 'Check-in'
+                    && in_array($statusBaru, ['Selesai', 'Dibatalkan'], true)) {
+                    DB::table('unit_penginapan')
+                        ->where('id_layanan', $data['id_layanan'])
+                        ->where('no_unit', $data['no_unit'])
+                        ->where('status_unit', '!=', 'Perawatan')
+                        ->update(['status_unit' => 'Tersedia']);
+                }
             });
         } catch (QueryException $e) {
             return back()->withInput()->with('pesan_error', PesanErrorService::dariException($e));
@@ -160,7 +189,30 @@ class ReservasiController extends Controller
         return redirect()->route('internal.reservasi.index')->with('pesan_sukses', 'Reservasi berhasil dihapus.');
     }
 
-    public function tandaiDibayar(string $id)
+    public function konfirmasiBayar(string $id)
+    {
+        $reservasi = DB::table('v_reservasi as r')
+            ->join('pelanggan as p', 'p.id_pelanggan', '=', 'r.id_pelanggan')
+            ->join('layanan as l', 'l.id_layanan', '=', 'r.id_layanan')
+            ->where('r.id_reservasi', $id)
+            ->select('r.*', 'p.nama as nama_pelanggan', 'l.nama_layanan')
+            ->first();
+
+        if (! $reservasi) {
+            abort(404);
+        }
+
+        if ($reservasi->status_reservasi !== 'Dipesan') {
+            return back()->with('pesan_error', 'Hanya reservasi berstatus Dipesan yang dapat ditandai Dibayar.');
+        }
+
+        return view('internal.reservasi.bayar', [
+            'reservasi' => $reservasi,
+            'metodeList' => $this->metodeList,
+        ]);
+    }
+
+    public function tandaiDibayar(Request $request, string $id)
     {
         $reservasi = DB::table('reservasi_penginapan')->where('id_reservasi', $id)->first();
 
@@ -172,8 +224,20 @@ class ReservasiController extends Controller
             return back()->with('pesan_error', 'Hanya reservasi berstatus Dipesan yang dapat ditandai Dibayar.');
         }
 
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+            'metode_bayar' => 'required|in:'.implode(',', $this->metodeList),
+        ], [
+            'metode_bayar.required' => 'Metode bayar wajib dipilih.',
+        ]);
+
+        if ($validator->fails()) {
+            return back()->withErrors($validator);
+        }
+
+        $metodeBayar = $validator->validated()['metode_bayar'];
+
         try {
-            DB::transaction(function () use ($reservasi) {
+            DB::transaction(function () use ($reservasi, $metodeBayar) {
                 $idTransaksiBaru = IdService::next('transaksi', 'id_transaksi', 'T');
 
                 DB::table('transaksi')->insert([
@@ -182,19 +246,58 @@ class ReservasiController extends Controller
                     'id_karyawan' => session('id_karyawan'),
                     'waktu_transaksi' => now(),
                     'kanal_pemesanan' => $reservasi->kanal_pemesanan,
-                    'metode_bayar' => 'Transfer',
+                    'metode_bayar' => $metodeBayar,
                 ]);
 
-                $malam = (new \DateTime($reservasi->tgl_check_in))->diff(new \DateTime($reservasi->tgl_check_out))->days;
-                $harga = \App\Services\TarifService::harga($reservasi->id_layanan, $reservasi->tgl_check_in) ?? 0;
+                // Hitung harga per malam (Weekday/Weekend bisa berbeda tarif).
+                $malamWeekday = 0;
+                $malamWeekend = 0;
+                $hargaWeekday = 0;
+                $hargaWeekend = 0;
 
-                DB::table('detail_transaksi')->insert([
-                    'id_transaksi' => $idTransaksiBaru,
-                    'no_urut' => 1,
-                    'id_layanan' => $reservasi->id_layanan,
-                    'jumlah' => max(1, $malam),
-                    'harga_satuan' => $harga,
-                ]);
+                $tanggal = new \DateTime($reservasi->tgl_check_in);
+                $akhir = new \DateTime($reservasi->tgl_check_out);
+                while ($tanggal < $akhir) {
+                    $jenisHari = TarifService::jenisHari($tanggal->format('Y-m-d'));
+                    $harga = TarifService::harga($reservasi->id_layanan, $tanggal->format('Y-m-d')) ?? 0;
+
+                    if ($jenisHari === 'Weekend') {
+                        $malamWeekend++;
+                        $hargaWeekend = $harga;
+                    } else {
+                        $malamWeekday++;
+                        $hargaWeekday = $harga;
+                    }
+
+                    $tanggal->modify('+1 day');
+                }
+
+                if ($malamWeekend === 0 || $malamWeekday === 0 || $hargaWeekday === $hargaWeekend) {
+                    // Semua malam berharga sama: satu baris detail.
+                    DB::table('detail_transaksi')->insert([
+                        'id_transaksi' => $idTransaksiBaru,
+                        'no_urut' => 1,
+                        'id_layanan' => $reservasi->id_layanan,
+                        'jumlah' => $malamWeekday + $malamWeekend,
+                        'harga_satuan' => $malamWeekend > 0 ? $hargaWeekend : $hargaWeekday,
+                    ]);
+                } else {
+                    // Harga berbeda: pisah baris weekday (no_urut 1) & weekend (no_urut 2).
+                    DB::table('detail_transaksi')->insert([
+                        'id_transaksi' => $idTransaksiBaru,
+                        'no_urut' => 1,
+                        'id_layanan' => $reservasi->id_layanan,
+                        'jumlah' => $malamWeekday,
+                        'harga_satuan' => $hargaWeekday,
+                    ]);
+                    DB::table('detail_transaksi')->insert([
+                        'id_transaksi' => $idTransaksiBaru,
+                        'no_urut' => 2,
+                        'id_layanan' => $reservasi->id_layanan,
+                        'jumlah' => $malamWeekend,
+                        'harga_satuan' => $hargaWeekend,
+                    ]);
+                }
 
                 DB::table('reservasi_penginapan')->where('id_reservasi', $reservasi->id_reservasi)->update([
                     'id_transaksi' => $idTransaksiBaru,
@@ -205,7 +308,21 @@ class ReservasiController extends Controller
             return back()->with('pesan_error', PesanErrorService::dariException($e));
         }
 
-        return back()->with('pesan_sukses', 'Reservasi '.$id.' berhasil ditandai Dibayar.');
+        return redirect()->route('internal.dashboard')->with('pesan_sukses', 'Reservasi '.$id.' berhasil ditandai Dibayar.');
+    }
+
+    /**
+     * Opsi status yang boleh dipilih saat ubah, mengikuti aturan transisi
+     * pada trigger database (trg_cek_reservasi).
+     */
+    protected function transisiUntuk(string $statusSaatIni): array
+    {
+        return match ($statusSaatIni) {
+            'Dipesan' => ['Dipesan', 'Dibatalkan'],
+            'Dibayar' => ['Dibayar', 'Check-in', 'Dibatalkan'],
+            'Check-in' => ['Check-in', 'Selesai'],
+            default => [$statusSaatIni], // Selesai, Dibatalkan: status akhir.
+        };
     }
 
     // -------------------------------------------------------------
@@ -245,7 +362,6 @@ class ReservasiController extends Controller
             'jumlah_tamu.integer' => 'Jumlah tamu harus berupa angka.',
             'jumlah_tamu.min' => 'Jumlah tamu minimal 1 orang.',
             'kanal_pemesanan.required' => 'Kanal pemesanan wajib dipilih.',
-            'status_reservasi.required' => 'Status reservasi wajib dipilih.',
         ];
 
         $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
@@ -256,7 +372,6 @@ class ReservasiController extends Controller
             'jumlah_tamu' => 'required|integer|min:1',
             'jenis_kendaraan' => 'nullable|string|max:20',
             'kanal_pemesanan' => 'required|in:'.implode(',', $this->kanalList),
-            'status_reservasi' => 'required|in:'.implode(',', $this->statusList),
         ], $pesanKustom);
 
         if ($validator->fails()) {

@@ -57,11 +57,14 @@ class PublikController extends Controller
         }
 
         $statJumlahUnit = DB::table('unit_penginapan')->count();
-        $statTiketAktif = DB::table('tiket')->where('status_tiket', 'Aktif')->count();
+        $statJenisTiket = DB::table('layanan')
+            ->where('jenis_layanan', 'Tiket Masuk')
+            ->where('status_aktif', true)
+            ->count();
         $statPaket = DB::table('paket')->count();
 
         return view('publik.beranda', compact(
-            'tipePenginapan', 'tiketMasuk', 'paket', 'statJumlahUnit', 'statTiketAktif', 'statPaket'
+            'tipePenginapan', 'tiketMasuk', 'paket', 'statJumlahUnit', 'statJenisTiket', 'statPaket'
         ));
     }
 
@@ -227,6 +230,7 @@ class PublikController extends Controller
             'jumlah' => 'required|integer|min:1',
             'tgl_kunjungan' => 'required|date',
             'metode_bayar' => 'required|in:Transfer,Debit',
+            'nama_rombongan' => 'nullable|string|max:100',
         ], [
             'nama.required' => 'Nama wajib diisi.',
             'no_telepon.required' => 'Nomor telepon wajib diisi.',
@@ -264,8 +268,10 @@ class PublikController extends Controller
         }
 
         try {
-            $idTransaksi = DB::transaction(function () use ($data, $harga) {
-                $idPelanggan = $this->cariAtauBuatPelangganOts($data['nama'], $data['no_telepon']);
+            $idTransaksi = DB::transaction(function () use ($data, $harga, $layanan) {
+                $idPelanggan = $layanan->jenis_layanan === 'Paket'
+                    ? $this->cariAtauBuatPelangganGrup($data['nama'], $data['no_telepon'], $data['nama_rombongan'] ?? null)
+                    : $this->cariAtauBuatPelangganOts($data['nama'], $data['no_telepon']);
 
                 $idTransaksi = IdService::next('transaksi', 'id_transaksi', 'T');
 
@@ -424,6 +430,44 @@ class PublikController extends Controller
             'is_grup' => false,
             'is_tamu_penginapan' => true,
             'is_ots' => false,
+        ]);
+
+        return $id;
+    }
+
+    /**
+     * Cari pelanggan berdasar no_telepon untuk pembelian paket; bila belum
+     * ada, buat baris pelanggan baru sebagai grup (is_grup = true). Bila
+     * pelanggan sudah ada tapi belum berperan grup, tandai is_grup = true
+     * dan isi nama_rombongan bila masih kosong.
+     */
+    protected function cariAtauBuatPelangganGrup(string $nama, string $noTelepon, ?string $namaRombongan): string
+    {
+        $namaRombongan = trim((string) $namaRombongan) !== '' ? $namaRombongan : $nama;
+
+        $ada = DB::table('pelanggan')->where('no_telepon', $noTelepon)->first();
+
+        if ($ada) {
+            if (! $ada->is_grup) {
+                DB::table('pelanggan')->where('id_pelanggan', $ada->id_pelanggan)->update([
+                    'is_grup' => true,
+                    'nama_rombongan' => $ada->nama_rombongan ?: $namaRombongan,
+                ]);
+            }
+
+            return $ada->id_pelanggan;
+        }
+
+        $id = IdService::next('pelanggan', 'id_pelanggan', 'P');
+
+        DB::table('pelanggan')->insert([
+            'id_pelanggan' => $id,
+            'nama' => $nama,
+            'no_telepon' => $noTelepon,
+            'is_grup' => true,
+            'is_tamu_penginapan' => false,
+            'is_ots' => false,
+            'nama_rombongan' => $namaRombongan,
         ]);
 
         return $id;

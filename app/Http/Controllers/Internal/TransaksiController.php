@@ -26,6 +26,12 @@ class TransaksiController extends Controller
                 't.kanal_pemesanan', 't.metode_bayar')
             ->get();
 
+        // Transaksi yang merupakan pelunasan reservasi penginapan tidak boleh
+        // diubah/dihapus dari sini (lihat reservasiTerkait()).
+        $pelunasanMap = DB::table('reservasi_penginapan')
+            ->whereNotNull('id_transaksi')
+            ->pluck('id_reservasi', 'id_transaksi');
+
         foreach ($transaksi as $t) {
             $items = DB::table('detail_transaksi as d')
                 ->join('layanan as l', 'l.id_layanan', '=', 'd.id_layanan')
@@ -46,6 +52,8 @@ class TransaksiController extends Controller
                 }
                 $t->ringkasan = $ringkasan;
             }
+
+            $t->id_reservasi_pelunasan = $pelunasanMap[$t->id_transaksi] ?? null;
         }
 
         return view('internal.transaksi.index', compact('transaksi'));
@@ -154,6 +162,11 @@ class TransaksiController extends Controller
             abort(404);
         }
 
+        if ($idReservasi = $this->reservasiTerkait($id)) {
+            return redirect()->route('internal.transaksi.index')
+                ->with('pesan_error', 'Transaksi '.$id.' adalah pelunasan reservasi '.$idReservasi.' dan hanya dapat diubah lewat menu Reservasi.');
+        }
+
         $items = DB::table('detail_transaksi as d')
             ->join('layanan as l', 'l.id_layanan', '=', 'd.id_layanan')
             ->where('d.id_transaksi', $id)
@@ -165,7 +178,7 @@ class TransaksiController extends Controller
             'items' => $items,
             'pelangganList' => DB::table('pelanggan')->orderBy('nama')->get(),
             'metodeList' => $this->metodeList,
-            'kanalList' => $this->kanalList,
+            'kanalList' => $this->kanalUntuk($id),
         ]);
     }
 
@@ -177,14 +190,25 @@ class TransaksiController extends Controller
             abort(404);
         }
 
+        if ($idReservasi = $this->reservasiTerkait($id)) {
+            return redirect()->route('internal.transaksi.index')
+                ->with('pesan_error', 'Transaksi '.$id.' adalah pelunasan reservasi '.$idReservasi.' dan hanya dapat diubah lewat menu Reservasi.');
+        }
+
+        // Kanal Tiket.com hanya untuk transaksi yang berisi layanan Penginapan
+        // ("Tiket.com hanya untuk penginapan"); transaksi tiket/paket biasa
+        // dibatasi ke Loket/WhatsApp saja.
+        $kanalValid = $this->kanalUntuk($id);
+
         $validator = Validator::make($request->all(), [
             'id_pelanggan' => 'required|string|exists:pelanggan,id_pelanggan',
             'metode_bayar' => 'required|in:'.implode(',', $this->metodeList),
-            'kanal_pemesanan' => 'required|in:Loket,WhatsApp,Tiket.com',
+            'kanal_pemesanan' => 'required|in:'.implode(',', $kanalValid),
         ], [
             'id_pelanggan.required' => 'Pelanggan wajib dipilih.',
             'metode_bayar.required' => 'Metode bayar wajib dipilih.',
             'kanal_pemesanan.required' => 'Kanal pemesanan wajib dipilih.',
+            'kanal_pemesanan.in' => 'Kanal Tiket.com hanya untuk transaksi layanan penginapan.',
         ]);
 
         if ($validator->fails()) {
@@ -212,6 +236,11 @@ class TransaksiController extends Controller
             abort(404);
         }
 
+        if ($idReservasi = $this->reservasiTerkait($id)) {
+            return redirect()->route('internal.transaksi.index')
+                ->with('pesan_error', 'Transaksi '.$id.' adalah pelunasan reservasi '.$idReservasi.' dan tidak dapat dihapus dari sini.');
+        }
+
         return view('internal.transaksi.hapus', compact('transaksi'));
     }
 
@@ -221,6 +250,11 @@ class TransaksiController extends Controller
 
         if (! $transaksi) {
             abort(404);
+        }
+
+        if ($idReservasi = $this->reservasiTerkait($id)) {
+            return redirect()->route('internal.transaksi.index')
+                ->with('pesan_error', 'Transaksi '.$id.' adalah pelunasan reservasi '.$idReservasi.' dan tidak dapat dihapus dari sini.');
         }
 
         try {
@@ -234,6 +268,31 @@ class TransaksiController extends Controller
         }
 
         return redirect()->route('internal.transaksi.index')->with('pesan_sukses', 'Transaksi berhasil dihapus.');
+    }
+
+    /**
+     * Kode reservasi yang dilunasi oleh transaksi ini, atau null bila
+     * transaksi ini bukan pelunasan reservasi penginapan.
+     */
+    protected function reservasiTerkait(string $idTransaksi): ?string
+    {
+        return DB::table('reservasi_penginapan')->where('id_transaksi', $idTransaksi)->value('id_reservasi');
+    }
+
+    /**
+     * Kanal yang boleh dipilih untuk transaksi ini: Tiket.com hanya diizinkan
+     * bila transaksi berisi layanan Penginapan (trigger DB hanya memeriksa
+     * detail_transaksi, bukan tabel transaksi, saat kanal diubah di sini).
+     */
+    protected function kanalUntuk(string $idTransaksi): array
+    {
+        $adaPenginapan = DB::table('detail_transaksi as d')
+            ->join('layanan as l', 'l.id_layanan', '=', 'd.id_layanan')
+            ->where('d.id_transaksi', $idTransaksi)
+            ->where('l.jenis_layanan', 'Penginapan')
+            ->exists();
+
+        return $adaPenginapan ? ['Loket', 'WhatsApp', 'Tiket.com'] : $this->kanalList;
     }
 
     protected function daftarLayananTiketPaket()

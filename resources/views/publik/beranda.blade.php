@@ -20,7 +20,7 @@
 
                 <div class="stats-inline">
                     <div><b>{{ $statJumlahUnit }}</b><span>Unit penginapan</span></div>
-                    <div><b>{{ $statTiketAktif }}</b><span>Tiket aktif</span></div>
+                    <div><b>{{ $statJenisTiket }}</b><span>Jenis tiket</span></div>
                     <div><b>{{ $statPaket }}</b><span>Paket wisata</span></div>
                 </div>
             </div>

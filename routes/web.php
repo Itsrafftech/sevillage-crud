@@ -49,6 +49,7 @@ Route::middleware('login')->prefix('internal')->name('internal.')->group(functio
         Route::delete('/reservasi/{id}', [ReservasiController::class, 'destroy'])->name('reservasi.destroy');
     });
     Route::middleware('peran:fin')->group(function () {
+        Route::get('/reservasi/{id}/konfirmasi-bayar', [ReservasiController::class, 'konfirmasiBayar'])->name('reservasi.konfirmasi_bayar');
         Route::post('/reservasi/{id}/bayar', [ReservasiController::class, 'tandaiDibayar'])->name('reservasi.bayar');
     });
 

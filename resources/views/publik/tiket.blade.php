@@ -43,6 +43,10 @@
                         </select>
                     </x-field>
 
+                    <x-field name="nama_rombongan" label="Nama Rombongan/Instansi" hint="Khusus pembelian Paket. Kosongkan untuk memakai nama pemesan.">
+                        <input type="text" id="nama_rombongan" name="nama_rombongan" value="{{ old('nama_rombongan') }}">
+                    </x-field>
+
                     <x-field name="jumlah" label="Jumlah" required>
                         <input type="number" id="jumlah" name="jumlah" min="1" value="{{ old('jumlah', 1) }}" required
                             @if($errors->has('jumlah')) aria-invalid="true" aria-describedby="jumlah-error" @endif>

@@ -56,7 +56,7 @@
 
                 <x-field name="kanal_pemesanan" label="Kanal Pemesanan" required>
                     <select id="kanal_pemesanan" name="kanal_pemesanan" required>
-                        @foreach (['Loket', 'WhatsApp', 'Tiket.com'] as $k)
+                        @foreach ($kanalList as $k)
                             <option value="{{ $k }}" @selected(old('kanal_pemesanan', $transaksi->kanal_pemesanan) == $k)>{{ $k }}</option>
                         @endforeach
                     </select>

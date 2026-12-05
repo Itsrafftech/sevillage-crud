@@ -51,12 +51,16 @@
                         <td class="num">Rp {{ number_format($t->total, 0, ',', '.') }}</td>
                         @if (session('peran') === 'tix')
                             <td class="actions">
-                                <a class="btn btn-ghost btn-icon btn-sm" href="{{ route('internal.transaksi.edit', $t->id_transaksi) }}" aria-label="Ubah transaksi {{ $t->id_transaksi }}">
-                                    <svg class="icon" aria-hidden="true"><use href="#i-pencil"></use></svg>
-                                </a>
-                                <a class="btn btn-ghost btn-icon btn-sm" href="{{ route('internal.transaksi.konfirmasi_hapus', $t->id_transaksi) }}" aria-label="Hapus transaksi {{ $t->id_transaksi }}" style="color:var(--danger);">
-                                    <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
-                                </a>
+                                @if ($t->id_reservasi_pelunasan)
+                                    <small class="hint">Pelunasan {{ $t->id_reservasi_pelunasan }}</small>
+                                @else
+                                    <a class="btn btn-ghost btn-icon btn-sm" href="{{ route('internal.transaksi.edit', $t->id_transaksi) }}" aria-label="Ubah transaksi {{ $t->id_transaksi }}">
+                                        <svg class="icon" aria-hidden="true"><use href="#i-pencil"></use></svg>
+                                    </a>
+                                    <a class="btn btn-ghost btn-icon btn-sm" href="{{ route('internal.transaksi.konfirmasi_hapus', $t->id_transaksi) }}" aria-label="Hapus transaksi {{ $t->id_transaksi }}" style="color:var(--danger);">
+                                        <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
+                                    </a>
+                                @endif
                             </td>
                         @endif
                     </tr>

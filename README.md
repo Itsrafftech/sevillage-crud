@@ -8,17 +8,32 @@ Query Builder karena ada FK komposit dan primary key berupa teks seperti `R-001`
 ## Proses Bisnis
 
 1. **Reservasi Penginapan** - pemesanan unit penginapan (glamping/tenda), mulai
-   dari pemesanan publik, penugasan unit otomatis, hingga pembayaran dan check-in.
+   dari pemesanan publik, penugasan unit otomatis, hingga pembayaran dan
+   check-in. Status reservasi mengalir satu arah: Dipesan -> Dibayar ->
+   Check-in -> Selesai (atau Dibatalkan dari Dipesan/Dibayar). Status Dibayar
+   hanya dicapai lewat tombol Finance "Tandai Dibayar" (bukan dari form ubah
+   reservasi), yang sekaligus membuat transaksi pelunasan dan menghitung total
+   per malam sesuai tarif Weekday/Weekend yang berlaku. Saat reservasi
+   berpindah ke Check-in/Selesai/Dibatalkan, status unit penginapan terkait
+   ikut disesuaikan (Terisi/Tersedia) sehingga okupansi di dashboard Manajer
+   selalu mencerminkan data terbaru.
 2. **Penjualan Tiket & Paket Wisata** - pembelian tiket masuk dan paket wisata
    (pelajar/gathering/fun games/edukasi anak), mulai dari transaksi hingga
-   penerbitan tiket per pengunjung.
+   penerbitan tiket per pengunjung. Transaksi yang merupakan pelunasan
+   reservasi penginapan (dibuat lewat "Tandai Dibayar") hanya dapat diubah
+   lewat menu Reservasi, bukan lewat menu Transaksi Ticketing. Kanal
+   pemesanan "Tiket.com" hanya berlaku untuk transaksi yang berisi layanan
+   penginapan.
 
-## Fitur CRUD
+## Fitur CRUD per Peran
 
-| Modul | Lihat | Tambah | Ubah | Hapus |
-|---|---|---|---|---|
-| Reservasi Penginapan (`/internal/reservasi`) | fo, fin, mgr | fo | fo | fo |
-| Transaksi Tiket & Paket (`/internal/transaksi`) | tix, fin, mgr | tix | tix | tix |
+| Peran | Reservasi Penginapan | Transaksi Tiket & Paket |
+|---|---|---|
+| Tamu (publik, tanpa login) | Tambah (pesan penginapan), batalkan reservasi sendiri | Tambah (beli tiket/paket) |
+| Front Office (`fo`) | Lihat, tambah, ubah, hapus, check-in & selesaikan reservasi | - |
+| Finance (`fin`) | Lihat, tandai Dibayar | Lihat |
+| Ticketing Admin (`tix`) | - | Lihat, tambah, ubah, hapus |
+| Manajer (`mgr`) | Lihat saja (read-only) | Lihat saja (read-only) |
 
 Ditambah alur publik tanpa login: beranda (katalog + tarif), pesan penginapan
 (unit dipilih otomatis oleh sistem), beli tiket/paket, serta cek & batalkan
@@ -48,10 +63,11 @@ Prasyarat: PHP 8.2+ dengan ekstensi `pdo_pgsql` aktif, Composer, dan PostgreSQL
 # 1. Buat database dan impor skema Fase 3 (sekali saja / bila database belum ada)
 createdb -U postgres sevillage
 psql -U postgres -d sevillage -f db/01_struktur_dan_data.sql
+psql -U postgres -d sevillage -f db/03_hak_akses.sql
 
 # 2. Siapkan environment
 copy .env.example .env
-# lalu sesuaikan DB_DATABASE=sevillage, DB_USERNAME, DB_PASSWORD di .env
+# lalu sesuaikan DB_DATABASE=sevillage, DB_USERNAME, DB_PASSWORD di .env bila berbeda
 
 # 3. Install dependency PHP (tanpa npm/Vite - aplikasi ini memakai CSS biasa)
 composer install
@@ -66,7 +82,17 @@ php artisan serve
 Lalu buka `http://127.0.0.1:8000`.
 
 **Jangan jalankan `php artisan migrate`** - skema database sepenuhnya berasal
-dari `db/01_struktur_dan_data.sql` dan tidak boleh diubah.
+dari `db/01_struktur_dan_data.sql` (struktur, trigger, index, view, data contoh)
+dan `db/03_hak_akses.sql` (role `role_ticketing`, `role_finance`), dan tidak
+boleh diubah oleh aplikasi.
+
+### Konfigurasi Koneksi Database
+
+Koneksi ke PostgreSQL diatur lewat file `.env` (disalin dari `.env.example`):
+`DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`,
+`DB_PASSWORD`. Nilai-nilai ini dibaca oleh `config/database.php` (koneksi
+`pgsql` bawaan Laravel) - file konfigurasi itu sendiri tidak perlu diubah,
+cukup `.env` yang disesuaikan dengan kredensial PostgreSQL masing-masing.
 
 ## Deploy ke Vercel (Docker + FrankenPHP)
 
@@ -98,6 +124,7 @@ skema Fase 3 **satu kali** sebelum deploy pertama (bukan lewat aplikasi):
 
 ```powershell
 psql "postgresql://<user>:<password>@<host>/<database>?sslmode=require" -f db/01_struktur_dan_data.sql
+psql "postgresql://<user>:<password>@<host>/<database>?sslmode=require" -f db/03_hak_akses.sql
 ```
 
 ### 2. Generate APP_KEY
@@ -170,12 +197,19 @@ curl --fail https://nama-project.vercel.app/up
   di `config/akun.php`, sementara nama dan departemen tetap diambil dari tabel
   `karyawan`. Pada sistem produksi sesungguhnya, ini akan ditambah tabel akun
   tersendiri dengan relasi ke `karyawan`.
-- **Pembeli tiket/paket baru via web** (yang belum pernah tercatat dengan nomor
-  telepon tersebut) dibuat sebagai pelanggan `is_ots = true`, karena skema
-  tidak memiliki peran pelanggan khusus untuk pembelian online.
+- **Pembeli tiket masuk baru via web** (yang belum pernah tercatat dengan
+  nomor telepon tersebut) dibuat sebagai pelanggan `is_ots = true`, karena
+  skema tidak memiliki peran pelanggan khusus untuk pembelian online.
+  **Pembeli paket** baru dibuat sebagai pelanggan grup (`is_grup = true`,
+  dengan nama rombongan/instansi); bila nomor telepon sudah pernah tercatat
+  sebagai pelanggan lain, baris yang sama ditandai `is_grup = true` juga.
 - Petugas untuk transaksi/reservasi yang dibuat lewat halaman publik
   menggunakan ID karyawan tetap (`K-008` untuk reservasi, `K-007` untuk
   tiket/paket) sesuai ketentuan tugas.
 - Form internal "Transaksi Baru" hanya mendukung satu item tiket/paket per
   transaksi (sesuai alur yang diminta); untuk mengubah item, transaksi perlu
   dihapus dan dibuat ulang.
+- Tarif tiket masuk berlaku berdasarkan periode (`tarif.berlaku_mulai` /
+  `berlaku_sampai`) dan jenis hari kunjungan, bukan tanggal pembelian. Belum
+  ada fitur untuk membatasi suatu tiket hanya berlaku/bisa dibeli pada
+  tanggal kunjungan tertentu di luar aturan periode tarif tersebut.

@@ -7,14 +7,15 @@
         $unitTerpilih = $reservasi ? ($reservasi->id_layanan.'|'.$reservasi->no_unit) : old('unit');
 
         // Status yang boleh dipilih saat ubah mengikuti aturan transisi trigger database.
+        // Status "Dibayar" hanya dicapai lewat tombol Finance "Tandai Dibayar".
         $transisi = [
-            'Dipesan' => ['Dipesan', 'Dibayar', 'Dibatalkan'],
+            'Dipesan' => ['Dipesan', 'Dibatalkan'],
             'Dibayar' => ['Dibayar', 'Check-in', 'Dibatalkan'],
             'Check-in' => ['Check-in', 'Selesai'],
             'Selesai' => ['Selesai'],
             'Dibatalkan' => ['Dibatalkan'],
         ];
-        $opsiStatus = $reservasi ? ($transisi[$reservasi->status_reservasi] ?? $statusList) : $statusList;
+        $opsiStatus = $reservasi ? ($transisi[$reservasi->status_reservasi] ?? [$reservasi->status_reservasi]) : [];
     @endphp
 
     <div class="page-head">
@@ -86,13 +87,20 @@
                     </select>
                 </x-field>
 
-                <x-field name="status_reservasi" label="Status" required>
-                    <select id="status_reservasi" name="status_reservasi" required>
-                        @foreach ($opsiStatus as $s)
-                            <option value="{{ $s }}" @selected(old('status_reservasi', $reservasi->status_reservasi ?? 'Dipesan') == $s)>{{ $s }}</option>
-                        @endforeach
-                    </select>
-                </x-field>
+                @if ($reservasi)
+                    <x-field name="status_reservasi" label="Status" required>
+                        <select id="status_reservasi" name="status_reservasi" required>
+                            @foreach ($opsiStatus as $s)
+                                <option value="{{ $s }}" @selected(old('status_reservasi', $reservasi->status_reservasi) == $s)>{{ $s }}</option>
+                            @endforeach
+                        </select>
+                    </x-field>
+                @else
+                    <div class="field">
+                        <label>Status</label>
+                        <input type="text" value="Dipesan" readonly disabled>
+                    </div>
+                @endif
             </div>
 
             <div class="form-actions">

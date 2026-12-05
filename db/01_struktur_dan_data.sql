@@ -1,13 +1,3 @@
--- =====================================================================
--- PROYEK BASIS DATA FASE 3 (PERANCANGAN FISIK) - KELOMPOK 1 (P3)
--- Sistem Basis Data Taman Wisata Alam Sevillage Puncak
--- DBMS   : PostgreSQL 16
--- File 01: struktur tabel, trigger, indeks, view, dan data contoh
--- Jalankan setelah 00_buat_database.sql, dalam keadaan terhubung ke
--- database "sevillage". File ini aman dijalankan ulang (objek lama
--- dihapus dulu).
--- =====================================================================
-
 DROP TABLE IF EXISTS reservasi_penginapan, tiket, detail_transaksi, transaksi,
     penugasan_wahana, paket_wahana, unit_penginapan, tarif, fasilitas_tipe,
     tipe_penginapan, paket, wahana, tiket_masuk, layanan, pelanggan,
@@ -16,44 +6,38 @@ DROP FUNCTION IF EXISTS fn_cek_reservasi() CASCADE;
 DROP FUNCTION IF EXISTS fn_cek_tarif() CASCADE;
 DROP FUNCTION IF EXISTS fn_cek_kanal_detail() CASCADE;
 
--- ---------------------------------------------------------------------
--- 1. CREATE TABLE
--- Urutan pembuatan mengikuti ketergantungan FK: tabel induk lebih dulu.
--- Seluruh nominal uang memakai INTEGER (rupiah tanpa desimal).
--- ---------------------------------------------------------------------
-
 CREATE TABLE departemen (
-    id_departemen    VARCHAR(10)  PRIMARY KEY,               -- contoh: DEP-01
+    id_departemen    VARCHAR(10)  PRIMARY KEY,               
     nama_departemen  VARCHAR(50)  NOT NULL UNIQUE
 );
 
 CREATE TABLE jabatan (
-    id_jabatan         VARCHAR(10) PRIMARY KEY,               -- contoh: JBT-01
+    id_jabatan         VARCHAR(10) PRIMARY KEY,               
     nama_jabatan       VARCHAR(50) NOT NULL UNIQUE,
-    tingkatan_jabatan  SMALLINT    NOT NULL
-        CHECK (tingkatan_jabatan BETWEEN 1 AND 5)             -- 1 = tertinggi
+    tingkatan_jabatan  INTEGER     NOT NULL
+        CHECK (tingkatan_jabatan BETWEEN 1 AND 5)            
 );
 
 CREATE TABLE karyawan (
-    id_karyawan    VARCHAR(10)  PRIMARY KEY,                  -- contoh: K-001
+    id_karyawan    VARCHAR(10)  PRIMARY KEY,                  
     id_departemen  VARCHAR(10)  NOT NULL
         REFERENCES departemen (id_departemen) ON DELETE NO ACTION,
     id_jabatan     VARCHAR(10)  NOT NULL
         REFERENCES jabatan (id_jabatan) ON DELETE NO ACTION,
     id_atasan      VARCHAR(10)
-        REFERENCES karyawan (id_karyawan) ON DELETE SET NULL,  -- relasi rekursif
+        REFERENCES karyawan (id_karyawan) ON DELETE SET NULL,  
     nama           VARCHAR(100) NOT NULL,
     alamat         VARCHAR(150),
     job_desk       VARCHAR(200),
     gaji           INTEGER      NOT NULL CHECK (gaji > 0),
     tunjangan      INTEGER      NOT NULL DEFAULT 0 CHECK (tunjangan >= 0),
-    no_bpjs        CHAR(13)     UNIQUE,                       -- 13 digit
+    no_bpjs        CHAR(13)     UNIQUE,                      
     no_rekening    VARCHAR(20)  UNIQUE,
     CONSTRAINT chk_bukan_atasan_sendiri CHECK (id_atasan <> id_karyawan)
 );
 
 CREATE TABLE pelanggan (
-    id_pelanggan        VARCHAR(10)  PRIMARY KEY,             -- contoh: P-001
+    id_pelanggan        VARCHAR(10)  PRIMARY KEY,             
     nama                VARCHAR(100),
     no_telepon          VARCHAR(15),
     is_grup             BOOLEAN      NOT NULL DEFAULT FALSE,
@@ -61,7 +45,7 @@ CREATE TABLE pelanggan (
     is_ots              BOOLEAN      NOT NULL DEFAULT FALSE,
     nama_rombongan      VARCHAR(100),
     alamat              VARCHAR(150),
-    -- {Mandatory}: setiap pelanggan memiliki minimal satu peran
+
     CONSTRAINT chk_minimal_satu_peran
         CHECK (is_grup OR is_tamu_penginapan OR is_ots),
     CONSTRAINT chk_nama_wajib_kecuali_ots   CHECK (is_ots OR nama IS NOT NULL),
@@ -72,7 +56,7 @@ CREATE TABLE pelanggan (
 );
 
 CREATE TABLE layanan (
-    id_layanan     VARCHAR(10)  PRIMARY KEY,                  -- contoh: L-001
+    id_layanan     VARCHAR(10)  PRIMARY KEY,                  
     nama_layanan   VARCHAR(60)  NOT NULL UNIQUE,
     jenis_layanan  VARCHAR(15)  NOT NULL
         CHECK (jenis_layanan IN ('Tiket Masuk','Wahana','Paket','Penginapan','Lainnya')),
@@ -84,8 +68,8 @@ CREATE TABLE tiket_masuk (
         REFERENCES layanan (id_layanan) ON DELETE CASCADE,
     kategori_pengunjung  VARCHAR(10) NOT NULL
         CHECK (kategori_pengunjung IN ('Dewasa','Anak','WNA')),
-    usia_min             SMALLINT    CHECK (usia_min >= 0),
-    usia_maks            SMALLINT,
+    usia_min             INTEGER     CHECK (usia_min >= 0),
+    usia_maks            INTEGER,
     CONSTRAINT chk_rentang_usia
         CHECK (usia_maks IS NULL OR usia_min IS NULL OR usia_maks >= usia_min),
     CONSTRAINT chk_usia_anak
@@ -95,8 +79,8 @@ CREATE TABLE tiket_masuk (
 CREATE TABLE wahana (
     id_layanan          VARCHAR(10) PRIMARY KEY
         REFERENCES layanan (id_layanan) ON DELETE CASCADE,
-    berat_maks          SMALLINT    CHECK (berat_maks > 0),   -- kg; NULL = tanpa batas
-    tinggi_min          SMALLINT    CHECK (tinggi_min > 0),   -- cm; NULL = tanpa batas
+    berat_maks          INTEGER     CHECK (berat_maks > 0),   
+    tinggi_min          INTEGER     CHECK (tinggi_min > 0),  
     status_operasional  VARCHAR(12) NOT NULL DEFAULT 'Beroperasi'
         CHECK (status_operasional IN ('Beroperasi','Perawatan','Ditutup'))
 );
@@ -106,15 +90,15 @@ CREATE TABLE paket (
         REFERENCES layanan (id_layanan) ON DELETE CASCADE,
     kategori_paket  VARCHAR(20) NOT NULL
         CHECK (kategori_paket IN ('Pelajar','Gathering','Fun Games','Edukasi Anak')),
-    min_pax         SMALLINT    NOT NULL DEFAULT 20 CHECK (min_pax >= 20),
-    jumlah_wahana   SMALLINT    NOT NULL DEFAULT 3 CHECK (jumlah_wahana >= 0)
+    min_pax         INTEGER     NOT NULL DEFAULT 20 CHECK (min_pax >= 20),
+    jumlah_wahana   INTEGER     NOT NULL DEFAULT 3 CHECK (jumlah_wahana >= 0)
 );
 
 CREATE TABLE tipe_penginapan (
     id_layanan  VARCHAR(10)  PRIMARY KEY
         REFERENCES layanan (id_layanan) ON DELETE CASCADE,
-    kapasitas   SMALLINT     NOT NULL CHECK (kapasitas > 0),  -- orang
-    luas        NUMERIC(5,1) CHECK (luas > 0)                 -- m2; NULL = belum diketahui
+    kapasitas   INTEGER      NOT NULL CHECK (kapasitas > 0),  
+    luas        NUMERIC(5,1) CHECK (luas > 0)                
 );
 
 CREATE TABLE fasilitas_tipe (
@@ -129,7 +113,7 @@ CREATE TABLE tarif (
         REFERENCES layanan (id_layanan) ON DELETE CASCADE,
     jenis_hari      VARCHAR(7)  NOT NULL CHECK (jenis_hari IN ('Weekday','Weekend')),
     berlaku_mulai   DATE        NOT NULL,
-    berlaku_sampai  DATE,                                     -- NULL = masih berlaku
+    berlaku_sampai  DATE,                                    
     harga           INTEGER     NOT NULL CHECK (harga >= 0),
     PRIMARY KEY (id_layanan, jenis_hari, berlaku_mulai),
     CONSTRAINT chk_periode_tarif
@@ -139,7 +123,7 @@ CREATE TABLE tarif (
 CREATE TABLE unit_penginapan (
     id_layanan   VARCHAR(10) NOT NULL
         REFERENCES tipe_penginapan (id_layanan) ON DELETE CASCADE,
-    no_unit      SMALLINT    NOT NULL CHECK (no_unit > 0),
+    no_unit      INTEGER     NOT NULL CHECK (no_unit > 0),
     status_unit  VARCHAR(10) NOT NULL DEFAULT 'Tersedia'
         CHECK (status_unit IN ('Tersedia','Terisi','Perawatan')),
     PRIMARY KEY (id_layanan, no_unit)
@@ -159,7 +143,7 @@ CREATE TABLE penugasan_wahana (
 );
 
 CREATE TABLE transaksi (
-    id_transaksi     VARCHAR(10) PRIMARY KEY,                 -- contoh: T-001
+    id_transaksi     VARCHAR(10) PRIMARY KEY,                
     id_pelanggan     VARCHAR(10) NOT NULL
         REFERENCES pelanggan (id_pelanggan) ON DELETE NO ACTION,
     id_karyawan      VARCHAR(10) NOT NULL
@@ -168,37 +152,37 @@ CREATE TABLE transaksi (
     kanal_pemesanan  VARCHAR(10) NOT NULL DEFAULT 'Loket'
         CHECK (kanal_pemesanan IN ('Loket','WhatsApp','Tiket.com')),
     metode_bayar     VARCHAR(10) NOT NULL
-        CHECK (metode_bayar IN ('Tunai','Transfer','Debit'))   -- QRIS tidak diterima
+        CHECK (metode_bayar IN ('Tunai','Transfer','Debit'))  
 );
 
 CREATE TABLE detail_transaksi (
     id_transaksi  VARCHAR(10) NOT NULL
         REFERENCES transaksi (id_transaksi) ON DELETE CASCADE,
-    no_urut       SMALLINT    NOT NULL CHECK (no_urut >= 1),
+    no_urut       INTEGER     NOT NULL CHECK (no_urut >= 1),
     id_layanan    VARCHAR(10) NOT NULL
         REFERENCES layanan (id_layanan) ON DELETE NO ACTION,
-    jumlah        SMALLINT    NOT NULL DEFAULT 1 CHECK (jumlah >= 1),
-    harga_satuan  INTEGER     NOT NULL CHECK (harga_satuan >= 0),  -- salinan harga saat transaksi
+    jumlah        INTEGER     NOT NULL DEFAULT 1 CHECK (jumlah >= 1),
+    harga_satuan  INTEGER     NOT NULL CHECK (harga_satuan >= 0), 
     PRIMARY KEY (id_transaksi, no_urut)
 );
 
 CREATE TABLE tiket (
-    no_tiket       VARCHAR(12) PRIMARY KEY,                   -- contoh: TK-0001
+    no_tiket       VARCHAR(12) PRIMARY KEY,                   
     id_transaksi   VARCHAR(10) NOT NULL,
-    no_urut        SMALLINT    NOT NULL,
+    no_urut        INTEGER     NOT NULL,
     tgl_kunjungan  DATE        NOT NULL,
     status_tiket   VARCHAR(10) NOT NULL DEFAULT 'Aktif'
         CHECK (status_tiket IN ('Aktif','Terpakai','Dibatalkan')),
-    FOREIGN KEY (id_transaksi, no_urut)                        -- FK komposit
+    FOREIGN KEY (id_transaksi, no_urut)                       
         REFERENCES detail_transaksi (id_transaksi, no_urut) ON DELETE NO ACTION
 );
 
 CREATE TABLE reservasi_penginapan (
-    id_reservasi      VARCHAR(10) PRIMARY KEY,                -- contoh: R-001
+    id_reservasi      VARCHAR(10) PRIMARY KEY,                
     id_pelanggan      VARCHAR(10) NOT NULL
         REFERENCES pelanggan (id_pelanggan) ON DELETE NO ACTION,
     id_layanan        VARCHAR(10) NOT NULL,
-    no_unit           SMALLINT    NOT NULL,
+    no_unit           INTEGER     NOT NULL,
     id_karyawan       VARCHAR(10) NOT NULL
         REFERENCES karyawan (id_karyawan) ON DELETE NO ACTION,
     id_transaksi      VARCHAR(10) UNIQUE                       -- relasi melunasi 1:1
@@ -206,7 +190,7 @@ CREATE TABLE reservasi_penginapan (
     tgl_pesan         DATE        NOT NULL DEFAULT CURRENT_DATE,
     tgl_check_in      DATE        NOT NULL,
     tgl_check_out     DATE        NOT NULL,
-    jumlah_tamu       SMALLINT    NOT NULL CHECK (jumlah_tamu >= 1),
+    jumlah_tamu       INTEGER     NOT NULL CHECK (jumlah_tamu >= 1),
     jenis_kendaraan   VARCHAR(20),
     kanal_pemesanan   VARCHAR(10) NOT NULL
         CHECK (kanal_pemesanan IN ('Loket','WhatsApp','Tiket.com')),
@@ -229,7 +213,7 @@ CREATE TABLE reservasi_penginapan (
 --     tidak bentrok dengan reservasi aktif lain, dan status berurutan.
 CREATE FUNCTION fn_cek_reservasi() RETURNS trigger AS $$
 DECLARE
-    v_kapasitas SMALLINT;
+    v_kapasitas INTEGER ;
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pelanggan
                    WHERE id_pelanggan = NEW.id_pelanggan AND is_tamu_penginapan) THEN
@@ -271,8 +255,6 @@ CREATE TRIGGER trg_cek_reservasi
 BEFORE INSERT OR UPDATE ON reservasi_penginapan
 FOR EACH ROW EXECUTE FUNCTION fn_cek_reservasi();
 
--- 2b. Tarif: periode untuk layanan dan jenis hari yang sama tidak boleh
---     tumpang tindih, dan tarif Weekend tidak lebih rendah dari Weekday.
 CREATE FUNCTION fn_cek_tarif() RETURNS trigger AS $$
 DECLARE
     v_baru daterange := daterange(NEW.berlaku_mulai, NEW.berlaku_sampai, '[]');
@@ -308,7 +290,6 @@ CREATE TRIGGER trg_cek_tarif
 BEFORE INSERT OR UPDATE ON tarif
 FOR EACH ROW EXECUTE FUNCTION fn_cek_tarif();
 
--- 2c. Pemesanan melalui Tiket.com hanya untuk layanan penginapan.
 CREATE FUNCTION fn_cek_kanal_detail() RETURNS trigger AS $$
 BEGIN
     IF EXISTS (SELECT 1 FROM transaksi t, layanan l
@@ -327,12 +308,8 @@ CREATE TRIGGER trg_cek_kanal_detail
 BEFORE INSERT OR UPDATE ON detail_transaksi
 FOR EACH ROW EXECUTE FUNCTION fn_cek_kanal_detail();
 
--- ---------------------------------------------------------------------
 -- 3. INDEX
--- PostgreSQL otomatis membuat indeks untuk PK dan UNIQUE, tetapi tidak
--- untuk FK. Indeks berikut mempercepat JOIN dan pencarian yang sering
--- dipakai (ketersediaan unit, tarif berlaku, riwayat transaksi, laporan).
--- ---------------------------------------------------------------------
+
 CREATE INDEX idx_karyawan_departemen   ON karyawan (id_departemen);
 CREATE INDEX idx_karyawan_jabatan      ON karyawan (id_jabatan);
 CREATE INDEX idx_karyawan_atasan       ON karyawan (id_atasan);
@@ -349,12 +326,8 @@ CREATE INDEX idx_reservasi_unit_tgl    ON reservasi_penginapan
 CREATE INDEX idx_reservasi_pelanggan   ON reservasi_penginapan (id_pelanggan);
 CREATE INDEX idx_penugasan_wahana_tgl  ON penugasan_wahana (id_layanan, tgl_tugas);
 
--- ---------------------------------------------------------------------
 -- 4. VIEW
--- Atribut turunan (total_bayar, subtotal, lama_menginap) tidak disimpan;
--- nilainya dihitung lewat view. v_karyawan_umum menyembunyikan data gaji,
--- tunjangan, BPJS, dan rekening untuk pengguna selain HRD dan Finance.
--- ---------------------------------------------------------------------
+
 CREATE VIEW v_detail_transaksi AS
 SELECT d.*, d.jumlah * d.harga_satuan AS subtotal
 FROM detail_transaksi d;
@@ -374,17 +347,8 @@ FROM reservasi_penginapan r;
 CREATE VIEW v_karyawan_umum AS
 SELECT id_karyawan, nama, id_departemen, id_jabatan, id_atasan, job_desk
 FROM karyawan;
--- ---------------------------------------------------------------------
+
 -- 5. INSERT DATA CONTOH
--- Sumber data:
---  * layanan, tarif, wahana, paket, penginapan: katalog/brosur Sevillage
---  * karyawan, departemen (divisi), jabatan, kota: HR_DATABASE.xlsx (174 orang)
---  * nama pelanggan dan nomor unit penginapan: Transaction_-_2026-10-01.xlsx
---  * gaji, tunjangan, BPJS, rekening, telepon tamu, atasan, tingkatan
---    jabatan, serta transaksi/tiket/reservasi contoh: dibuat kelompok
---    (tidak tersedia pada file). harga_satuan disalin
--- dari TARIF sesuai jenis hari tanggal kunjungan/menginap.
--- ---------------------------------------------------------------------
 
 INSERT INTO departemen (id_departemen, nama_departemen) VALUES
     ('DEP-01', 'Direksi'),
@@ -487,7 +451,6 @@ INSERT INTO jabatan (id_jabatan, nama_jabatan, tingkatan_jabatan) VALUES
     ('JBT-69', 'Kebun Kopi', 4),
     ('JBT-70', 'Leader Therapist', 4);
 
--- urut dari pimpinan ke bawah agar FK id_atasan terpenuhi; atasan diturunkan dari jabatan
 INSERT INTO karyawan (id_karyawan, id_departemen, id_jabatan, id_atasan, nama, alamat, job_desk, gaji, tunjangan, no_bpjs, no_rekening) VALUES
     ('K-001', 'DEP-01', 'JBT-01', NULL, 'Nayeef Abdul Kareem Alothaim', 'Bogor', NULL, 25000000, 5000000, '0001234500001', '1310012345001'),
     ('K-002', 'DEP-01', 'JBT-02', 'K-001', 'Eli Hernawati', 'Bogor', NULL, 25000000, 5000000, '0001234500002', '1310012345002'),
@@ -664,7 +627,6 @@ INSERT INTO karyawan (id_karyawan, id_departemen, id_jabatan, id_atasan, nama, a
     ('K-171', 'DEP-07', 'JBT-67', 'K-018', 'Ali Samsuri', 'Cianjur', NULL, 3500000, 300000, '0001234500171', '1310012345171'),
     ('K-174', 'DEP-27', 'JBT-48', 'K-169', 'Mala Kurniawan', 'Bogor', NULL, 3500000, 300000, '0001234500174', '1310012345174');
 
--- nama dari file transaksi; tamu = customer dengan keterangan unit penginapan
 INSERT INTO pelanggan (id_pelanggan, nama, no_telepon, is_grup, is_tamu_penginapan, is_ots, nama_rombongan, alamat) VALUES
     ('P-001', 'Rizki Rizaldi', '081200000001', FALSE, TRUE, FALSE, NULL, NULL),
     ('P-002', 'Mr. Aziz', NULL, FALSE, FALSE, TRUE, NULL, NULL),
@@ -1621,7 +1583,6 @@ INSERT INTO fasilitas_tipe (id_layanan, fasilitas) VALUES
     ('L-035', 'Bed King Size'),
     ('L-035', 'Toilet Sharing + Water Heater');
 
--- Tarif Weekend L-001 menyimpan riwayat: 35.000 (Jan-Jun 2026) lalu 30.000
 INSERT INTO tarif (id_layanan, jenis_hari, berlaku_mulai, berlaku_sampai, harga) VALUES
     ('L-001', 'Weekday', '2026-01-01', NULL, 25000),
     ('L-001', 'Weekend', '2026-01-01', '2026-06-30', 35000),
@@ -1798,7 +1759,6 @@ INSERT INTO detail_transaksi (id_transaksi, no_urut, id_layanan, jumlah, harga_s
     ('T-011', 3, 'L-013', 2, 25000),
     ('T-011', 4, 'L-012', 1, 25000);
 
--- satu tiket untuk setiap orang pada baris tiket masuk dan wahana
 INSERT INTO tiket (no_tiket, id_transaksi, no_urut, tgl_kunjungan, status_tiket) VALUES
     ('TK-0001', 'T-002', 1, '2026-10-03', 'Terpakai'),
     ('TK-0002', 'T-002', 1, '2026-10-03', 'Terpakai'),

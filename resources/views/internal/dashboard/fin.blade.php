@@ -63,10 +63,7 @@
                             <td>{{ $r->tgl_check_in }}</td>
                             <td>{{ $r->tgl_check_out }}</td>
                             <td class="actions">
-                                <form method="POST" action="{{ route('internal.reservasi.bayar', $r->id_reservasi) }}">
-                                    @csrf
-                                    <button type="submit" class="btn btn-accent btn-sm">Tandai Dibayar</button>
-                                </form>
+                                <a href="{{ route('internal.reservasi.konfirmasi_bayar', $r->id_reservasi) }}" class="btn btn-accent btn-sm">Tandai Dibayar</a>
                             </td>
                         </tr>
                     @empty
