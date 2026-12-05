@@ -7,7 +7,7 @@
         <div class="container">
             <div class="stack">
                 <span class="eyebrow">Taman Wisata Alam Puncak</span>
-                <h1>Liburan tenang di antara <span class="hl">kabut &amp; kebun kopi</span> Sevillage</h1>
+                <h1>Liburan tenang di antara kabut &amp; kebun kopi Sevillage</h1>
                 <p class="hero-lead">Penginapan glamping, wahana seru, tiket masuk, dan paket wisata rombongan - semua bisa dipesan sendiri lewat halaman ini.</p>
 
                 <div class="row">
@@ -19,9 +19,18 @@
                 </div>
 
                 <div class="stats-inline">
-                    <div><b>{{ $statJumlahUnit }}</b><span>Unit penginapan</span></div>
-                    <div><b>{{ $statJenisTiket }}</b><span>Jenis tiket</span></div>
-                    <div><b>{{ $statPaket }}</b><span>Paket wisata</span></div>
+                    <div>
+                        <svg class="icon" aria-hidden="true"><use href="#i-ticket"></use></svg>
+                        Tiket mulai Rp {{ number_format($tiketMasuk->min('tarif_weekday') ?? 0, 0, ',', '.') }}
+                    </div>
+                    <div>
+                        <svg class="icon" aria-hidden="true"><use href="#i-bed"></use></svg>
+                        {{ $statJumlahUnit }} unit penginapan
+                    </div>
+                    <div>
+                        <svg class="icon" aria-hidden="true"><use href="#i-package"></use></svg>
+                        {{ $statPaket }} paket wisata
+                    </div>
                 </div>
             </div>
 
@@ -50,7 +59,7 @@
                             <input type="date" id="qb-checkout" name="checkout">
                         </div>
                     </div>
-                    <button type="submit" class="btn btn-accent btn-block">Cari Ketersediaan</button>
+                    <button type="submit" class="btn btn-primary btn-block">Cari Ketersediaan</button>
                 </div>
             </form>
         </div>
@@ -66,9 +75,14 @@
 
             <div class="grid grid-3">
                 @forelse ($tipePenginapan as $t)
+                    @php($fotoPath = public_path('images/layanan/'.$t->id_layanan.'.jpg'))
                     <article class="card card-hover relative">
-                        <div class="card-media" aria-hidden="true">
-                            <svg class="icon" aria-hidden="true"><use href="#i-bed"></use></svg>
+                        <div class="card-media @if(file_exists($fotoPath)) has-photo @else is-plain @endif" aria-hidden="true">
+                            @if (file_exists($fotoPath))
+                                <img src="{{ asset('images/layanan/'.$t->id_layanan.'.jpg') }}" alt="">
+                            @else
+                                <span class="media-badge">Penginapan</span>
+                            @endif
                         </div>
                         <h3 class="card-title">{{ $t->nama_layanan }}</h3>
                         <div class="row text-sm text-muted">
@@ -92,6 +106,8 @@
                                 <span class="price">Rp {{ number_format($t->tarif_weekday ?? 0, 0, ',', '.') }}</span>
                                 @if (($t->tarif_weekend ?? 0) !== ($t->tarif_weekday ?? 0))
                                     <div class="text-sm text-muted">Weekend Rp {{ number_format($t->tarif_weekend ?? 0, 0, ',', '.') }}/malam</div>
+                                @else
+                                    <div class="text-sm price-note">Harga sama setiap hari</div>
                                 @endif
                             </div>
                             <a href="{{ route('publik.pesan', ['tipe' => $t->id_layanan]) }}" class="btn btn-outline btn-sm">Pesan</a>
@@ -114,20 +130,25 @@
 
             <div class="grid grid-4">
                 @forelse ($tiketMasuk as $t)
+                    @php($fotoPath = public_path('images/layanan/'.$t->id_layanan.'.jpg'))
                     <article class="card card-hover">
-                        <div class="card-media" aria-hidden="true">
-                            <svg class="icon" aria-hidden="true"><use href="#i-ticket"></use></svg>
+                        <div class="card-media @if(file_exists($fotoPath)) has-photo @else is-plain @endif" aria-hidden="true">
+                            @if (file_exists($fotoPath))
+                                <img src="{{ asset('images/layanan/'.$t->id_layanan.'.jpg') }}" alt="">
+                            @else
+                                <span class="media-badge">Tiket Masuk</span>
+                            @endif
                         </div>
                         <h3 class="card-title">{{ $t->nama_layanan }}</h3>
-                        <div class="card-foot" style="border-top:none; margin-top:var(--s-2); padding-top:0;">
-                            <div>
-                                <span class="price">Rp {{ number_format($t->tarif_weekday ?? 0, 0, ',', '.') }}</span>
-                                @if (($t->tarif_weekend ?? 0) !== ($t->tarif_weekday ?? 0))
-                                    <div class="text-sm text-muted">Weekend Rp {{ number_format($t->tarif_weekend ?? 0, 0, ',', '.') }}</div>
-                                @endif
-                            </div>
+                        <div>
+                            <span class="price">Rp {{ number_format($t->tarif_weekday ?? 0, 0, ',', '.') }}</span>
+                            @if (($t->tarif_weekend ?? 0) !== ($t->tarif_weekday ?? 0))
+                                <div class="text-sm text-muted">Weekend Rp {{ number_format($t->tarif_weekend ?? 0, 0, ',', '.') }}</div>
+                            @else
+                                <div class="text-sm price-note">Harga sama setiap hari</div>
+                            @endif
                         </div>
-                        <a href="{{ route('publik.tiket', ['layanan' => $t->id_layanan]) }}" class="btn btn-primary btn-block" style="margin-top:var(--s-3);">Beli</a>
+                        <a href="{{ route('publik.tiket', ['layanan' => $t->id_layanan]) }}" class="btn btn-primary btn-block mt-auto">Beli</a>
                     </article>
                 @empty
                     <div class="empty">
@@ -147,10 +168,15 @@
 
             <div class="grid grid-3">
                 @forelse ($paket as $p)
+                    @php($fotoPath = public_path('images/layanan/'.$p->id_layanan.'.jpg'))
                     <article class="card card-hover relative">
                         <span class="ribbon">Min {{ $p->min_pax }} orang</span>
-                        <div class="card-media is-pink" aria-hidden="true">
-                            <svg class="icon" aria-hidden="true"><use href="#i-package"></use></svg>
+                        <div class="card-media is-pink @if(file_exists($fotoPath)) has-photo @else is-plain @endif" aria-hidden="true">
+                            @if (file_exists($fotoPath))
+                                <img src="{{ asset('images/layanan/'.$p->id_layanan.'.jpg') }}" alt="">
+                            @else
+                                <span class="media-badge">Paket Wisata</span>
+                            @endif
                         </div>
                         <h3 class="card-title">{{ $p->nama_layanan }}</h3>
                         <ul class="chips">
@@ -162,6 +188,8 @@
                                 <span class="price">Rp {{ number_format($p->tarif_weekday ?? 0, 0, ',', '.') }}<small> /orang</small></span>
                                 @if (($p->tarif_weekend ?? 0) !== ($p->tarif_weekday ?? 0))
                                     <div class="text-sm text-muted">Weekend Rp {{ number_format($p->tarif_weekend ?? 0, 0, ',', '.') }}/orang</div>
+                                @else
+                                    <div class="text-sm price-note">Harga sama setiap hari</div>
                                 @endif
                             </div>
                             <a href="{{ route('publik.tiket', ['layanan' => $p->id_layanan]) }}" class="btn btn-outline btn-sm">Pesan</a>

@@ -9,7 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
 </head>
-<body>
+<body class="pub">
     @include('partials.icons')
 
     <a href="#konten" class="skip-link">Lewati ke konten</a>
@@ -37,33 +37,35 @@
     </header>
 
     <main id="konten">
-        <div class="container" style="padding-top:var(--s-5);">
-            @if (session('pesan_sukses'))
-                <div class="alert alert-success" role="status">
-                    <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
-                    <span>{{ session('pesan_sukses') }}</span>
-                </div>
-            @endif
-            @if (session('pesan_error'))
-                <div class="alert alert-error" role="alert">
-                    <svg class="icon" aria-hidden="true"><use href="#i-alert-triangle"></use></svg>
-                    <span>{{ session('pesan_error') }}</span>
-                </div>
-            @endif
-            @if ($errors->any())
-                <div class="alert alert-error" role="alert">
-                    <svg class="icon" aria-hidden="true"><use href="#i-alert-triangle"></use></svg>
-                    <div>
-                        <strong>Periksa kembali isian Anda:</strong>
-                        <ul>
-                            @foreach ($errors->all() as $e)
-                                <li>{{ $e }}</li>
-                            @endforeach
-                        </ul>
+        @if (session('pesan_sukses') || session('pesan_error') || $errors->any())
+            <div class="container" style="padding-top:var(--s-5);">
+                @if (session('pesan_sukses'))
+                    <div class="alert alert-success" role="status">
+                        <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
+                        <span>{{ session('pesan_sukses') }}</span>
                     </div>
-                </div>
-            @endif
-        </div>
+                @endif
+                @if (session('pesan_error'))
+                    <div class="alert alert-error" role="alert">
+                        <svg class="icon" aria-hidden="true"><use href="#i-alert-triangle"></use></svg>
+                        <span>{{ session('pesan_error') }}</span>
+                    </div>
+                @endif
+                @if ($errors->any())
+                    <div class="alert alert-error" role="alert">
+                        <svg class="icon" aria-hidden="true"><use href="#i-alert-triangle"></use></svg>
+                        <div>
+                            <strong>Periksa kembali isian Anda:</strong>
+                            <ul>
+                                @foreach ($errors->all() as $e)
+                                    <li>{{ $e }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    </div>
+                @endif
+            </div>
+        @endif
 
         @yield('konten')
     </main>
