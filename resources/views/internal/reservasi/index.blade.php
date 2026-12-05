@@ -16,12 +16,24 @@
         @endif
     </div>
 
-    <div class="toolbar">
+    <form method="GET" action="{{ route('internal.reservasi.index') }}" class="toolbar">
         <div class="search">
             <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
-            <input type="search" id="cari-reservasi" placeholder="Cari kode atau nama pelanggan..." aria-label="Cari reservasi">
+            <input type="search" name="cari" value="{{ $cari }}" placeholder="Cari kode atau nama pelanggan..." aria-label="Cari reservasi" class="input">
         </div>
-    </div>
+        <div class="row">
+            <select name="status" aria-label="Filter status" onchange="this.form.submit()" class="input">
+                <option value="">Semua status</option>
+                @foreach ($statusList as $s)
+                    <option value="{{ $s }}" @selected($statusFilter === $s)>{{ $s }}</option>
+                @endforeach
+            </select>
+            <button type="submit" class="btn btn-outline btn-sm">Terapkan</button>
+            @if ($cari !== '' || $statusFilter !== '')
+                <a href="{{ route('internal.reservasi.index') }}" class="btn btn-ghost btn-sm">Reset</a>
+            @endif
+        </div>
+    </form>
 
     <div class="table-wrap">
         <table class="table" id="tabel-reservasi">
@@ -73,19 +85,4 @@
             </tbody>
         </table>
     </div>
-
-    <script>
-    (function () {
-        var input = document.getElementById("cari-reservasi");
-        var tabel = document.getElementById("tabel-reservasi");
-        if (!input || !tabel) return;
-        var baris = tabel.querySelectorAll("tbody tr");
-        input.addEventListener("input", function () {
-            var kata = input.value.toLowerCase();
-            baris.forEach(function (tr) {
-                tr.style.display = tr.textContent.toLowerCase().indexOf(kata) > -1 ? "" : "none";
-            });
-        });
-    })();
-    </script>
 @endsection

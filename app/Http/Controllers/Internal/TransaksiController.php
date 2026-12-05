@@ -17,20 +17,44 @@ class TransaksiController extends Controller
 
     protected array $kanalList = ['Loket', 'WhatsApp'];
 
-    public function index()
+    protected array $statusFilterList = [
+        'pelunasan' => 'Pelunasan Reservasi',
+        'langsung' => 'Transaksi Langsung',
+    ];
+
+    public function index(Request $request)
     {
-        $transaksi = DB::table('transaksi as t')
-            ->join('pelanggan as p', 'p.id_pelanggan', '=', 't.id_pelanggan')
-            ->orderByDesc('t.id_transaksi')
-            ->select('t.id_transaksi', 'p.nama as nama_pelanggan', 't.waktu_transaksi',
-                't.kanal_pemesanan', 't.metode_bayar')
-            ->get();
+        $cari = trim((string) $request->query('cari'));
+        $status = trim((string) $request->query('status'));
 
         // Transaksi yang merupakan pelunasan reservasi penginapan tidak boleh
-        // diubah/dihapus dari sini (lihat reservasiTerkait()).
+        // diubah/dihapus dari sini (lihat reservasiTerkait()). Dipakai juga
+        // sebagai dasar filter "status" di bawah, karena tabel transaksi
+        // sendiri tidak punya kolom status.
         $pelunasanMap = DB::table('reservasi_penginapan')
             ->whereNotNull('id_transaksi')
             ->pluck('id_reservasi', 'id_transaksi');
+
+        $query = DB::table('transaksi as t')
+            ->join('pelanggan as p', 'p.id_pelanggan', '=', 't.id_pelanggan');
+
+        if ($cari !== '') {
+            $query->where(function ($q) use ($cari) {
+                $q->where('t.id_transaksi', 'ilike', '%'.$cari.'%')
+                    ->orWhere('p.nama', 'ilike', '%'.$cari.'%');
+            });
+        }
+
+        if ($status === 'pelunasan') {
+            $query->whereIn('t.id_transaksi', $pelunasanMap->keys());
+        } elseif ($status === 'langsung') {
+            $query->whereNotIn('t.id_transaksi', $pelunasanMap->keys());
+        }
+
+        $transaksi = $query->orderByDesc('t.id_transaksi')
+            ->select('t.id_transaksi', 'p.nama as nama_pelanggan', 't.waktu_transaksi',
+                't.kanal_pemesanan', 't.metode_bayar')
+            ->get();
 
         foreach ($transaksi as $t) {
             $items = DB::table('detail_transaksi as d')
@@ -56,7 +80,12 @@ class TransaksiController extends Controller
             $t->id_reservasi_pelunasan = $pelunasanMap[$t->id_transaksi] ?? null;
         }
 
-        return view('internal.transaksi.index', compact('transaksi'));
+        return view('internal.transaksi.index', [
+            'transaksi' => $transaksi,
+            'statusFilterList' => $this->statusFilterList,
+            'cari' => $cari,
+            'statusFilter' => $status,
+        ]);
     }
 
     public function create()

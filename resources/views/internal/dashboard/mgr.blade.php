@@ -136,4 +136,54 @@
             </div>
         </div>
     </div>
+
+    <div class="card" style="margin-top:var(--s-5);">
+        <h3>Pendapatan per Jenis Tiket/Layanan</h3>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Nama Layanan</th><th class="num">Jumlah Terjual</th><th class="num">Total Rupiah</th></tr></thead>
+                <tbody>
+                    @forelse ($pendapatanPerLayanan as $pl)
+                        <tr>
+                            <td>{{ $pl->nama_layanan }}</td>
+                            <td class="num">{{ $pl->jumlah_terjual }}</td>
+                            <td class="num">Rp {{ number_format($pl->total_rupiah, 0, ',', '.') }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="3">
+                            <div class="empty">
+                                <svg class="icon" aria-hidden="true"><use href="#i-inbox"></use></svg>
+                                <p>Belum ada transaksi pada periode ini.</p>
+                            </div>
+                        </td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card" style="margin-top:var(--s-5);">
+        <h3>Jumlah Pengunjung per Wahana</h3>
+        <p class="hint" style="margin-top:0;">Dihitung dari tiket wahana yang terjual langsung (bukan lewat tiket terusan), berdasarkan tanggal kunjungan.</p>
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Nama Wahana</th><th class="num">Jumlah Pengunjung</th></tr></thead>
+                <tbody>
+                    @forelse ($pengunjungPerWahana as $w)
+                        <tr>
+                            <td>{{ $w->nama_layanan }}</td>
+                            <td class="num">{{ $w->jumlah_pengunjung }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="2">
+                            <div class="empty">
+                                <svg class="icon" aria-hidden="true"><use href="#i-inbox"></use></svg>
+                                <p>Belum ada tiket wahana pada periode ini.</p>
+                            </div>
+                        </td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
 @endsection

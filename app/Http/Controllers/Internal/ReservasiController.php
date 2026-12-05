@@ -18,19 +18,39 @@ class ReservasiController extends Controller
 
     protected array $metodeList = ['Tunai', 'Transfer', 'Debit'];
 
-    public function index()
+    public function index(Request $request)
     {
-        $daftar = DB::table('v_reservasi as r')
+        $cari = trim((string) $request->query('cari'));
+        $status = trim((string) $request->query('status'));
+
+        $query = DB::table('v_reservasi as r')
             ->join('pelanggan as p', 'p.id_pelanggan', '=', 'r.id_pelanggan')
-            ->join('layanan as l', 'l.id_layanan', '=', 'r.id_layanan')
-            ->orderByDesc('r.id_reservasi')
+            ->join('layanan as l', 'l.id_layanan', '=', 'r.id_layanan');
+
+        if ($cari !== '') {
+            $query->where(function ($q) use ($cari) {
+                $q->where('r.id_reservasi', 'ilike', '%'.$cari.'%')
+                    ->orWhere('p.nama', 'ilike', '%'.$cari.'%');
+            });
+        }
+
+        if ($status !== '' && in_array($status, $this->statusList, true)) {
+            $query->where('r.status_reservasi', $status);
+        }
+
+        $daftar = $query->orderByDesc('r.id_reservasi')
             ->select(
                 'r.id_reservasi', 'p.nama as nama_pelanggan', 'l.nama_layanan', 'r.no_unit',
                 'r.tgl_check_in', 'r.tgl_check_out', 'r.lama_menginap', 'r.jumlah_tamu', 'r.status_reservasi'
             )
             ->get();
 
-        return view('internal.reservasi.index', compact('daftar'));
+        return view('internal.reservasi.index', [
+            'daftar' => $daftar,
+            'statusList' => $this->statusList,
+            'cari' => $cari,
+            'statusFilter' => $status,
+        ]);
     }
 
     public function create()

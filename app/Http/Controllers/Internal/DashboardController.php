@@ -14,7 +14,7 @@ class DashboardController extends Controller
         return match (session('peran')) {
             'fo' => $this->dashboardFo(),
             'tix' => $this->dashboardTix(),
-            'fin' => $this->dashboardFin(),
+            'fin' => $this->dashboardFin($request),
             'mgr' => $this->dashboardMgr($request),
             default => abort(403),
         };
@@ -72,17 +72,19 @@ class DashboardController extends Controller
         ));
     }
 
-    protected function dashboardFin()
+    protected function dashboardFin(Request $request)
     {
-        $totalPendapatan = DB::table('detail_transaksi')->sum(DB::raw('jumlah * harga_satuan'));
-        $jumlahTransaksi = DB::table('transaksi')->count();
+        $periode = $this->resolvePeriode($request);
+        $dari = $periode['dari'];
+        $sampaiEksklusif = $periode['sampai'] ? $periode['sampai']->copy()->addDay() : null;
+
+        $totalPendapatan = $this->totalPendapatanPeriode($dari, $sampaiEksklusif);
+        $jumlahTransaksi = $this->jumlahTransaksiPeriode($dari, $sampaiEksklusif);
         $reservasiDibayar = DB::table('reservasi_penginapan')->where('status_reservasi', 'Dibayar')->count();
         $reservasiDipesan = DB::table('reservasi_penginapan')->where('status_reservasi', 'Dipesan')->count();
 
-        $perMetode = DB::table('transaksi')
-            ->select('metode_bayar', DB::raw('count(*) as jumlah'))
-            ->groupBy('metode_bayar')
-            ->get();
+        $perMetode = $this->perMetodePeriode($dari, $sampaiEksklusif);
+        $pendapatanPerLayanan = $this->pendapatanPerLayanan($dari, $sampaiEksklusif);
 
         $menungguBayar = DB::table('reservasi_penginapan as r')
             ->join('pelanggan as p', 'p.id_pelanggan', '=', 'r.id_pelanggan')
@@ -94,7 +96,8 @@ class DashboardController extends Controller
             ->get();
 
         return view('internal.dashboard.fin', compact(
-            'totalPendapatan', 'jumlahTransaksi', 'reservasiDibayar', 'reservasiDipesan', 'perMetode', 'menungguBayar'
+            'totalPendapatan', 'jumlahTransaksi', 'reservasiDibayar', 'reservasiDipesan', 'perMetode', 'menungguBayar',
+            'pendapatanPerLayanan', 'periode'
         ));
     }
 
@@ -146,10 +149,14 @@ class DashboardController extends Controller
             ->groupBy('status_unit')
             ->get();
 
+        $pendapatanPerLayanan = $this->pendapatanPerLayanan($dari, $sampaiEksklusif);
+        $pengunjungPerWahana = $this->pengunjungPerWahana($dari, $sampaiEksklusif);
+
         return view('internal.dashboard.mgr', compact(
             'okupansi', 'unitTersedia', 'totalUnit', 'totalReservasi',
             'pendapatanPenginapan', 'pendapatanTiketPaket', 'perStatusReservasi', 'perStatusUnit',
-            'periode', 'bandingPenginapan', 'bandingTiketPaket'
+            'periode', 'bandingPenginapan', 'bandingTiketPaket',
+            'pendapatanPerLayanan', 'pengunjungPerWahana'
         ));
     }
 
@@ -307,6 +314,108 @@ class DashboardController extends Controller
         }
 
         return (int) $query->sum(DB::raw('d.jumlah * d.harga_satuan'));
+    }
+
+    /**
+     * Total pendapatan seluruh layanan (tanpa pembatasan jenis) dalam
+     * [dari, sampaiEksklusif). Tanpa periode (null), total sepanjang masa.
+     */
+    protected function totalPendapatanPeriode(?Carbon $dari, ?Carbon $sampaiEksklusif): int
+    {
+        $query = DB::table('detail_transaksi as d')
+            ->join('transaksi as t', 't.id_transaksi', '=', 'd.id_transaksi');
+
+        if ($dari && $sampaiEksklusif) {
+            $query->where('t.waktu_transaksi', '>=', $dari->toDateString())
+                ->where('t.waktu_transaksi', '<', $sampaiEksklusif->toDateString());
+        }
+
+        return (int) $query->sum(DB::raw('d.jumlah * d.harga_satuan'));
+    }
+
+    /**
+     * Jumlah transaksi (waktu_transaksi) dalam [dari, sampaiEksklusif).
+     * Tanpa periode (null), jumlah sepanjang masa.
+     */
+    protected function jumlahTransaksiPeriode(?Carbon $dari, ?Carbon $sampaiEksklusif): int
+    {
+        $query = DB::table('transaksi');
+
+        if ($dari && $sampaiEksklusif) {
+            $query->where('waktu_transaksi', '>=', $dari->toDateString())
+                ->where('waktu_transaksi', '<', $sampaiEksklusif->toDateString());
+        }
+
+        return $query->count();
+    }
+
+    /**
+     * Jumlah transaksi per metode bayar dalam [dari, sampaiEksklusif).
+     * Tanpa periode (null), sepanjang masa.
+     */
+    protected function perMetodePeriode(?Carbon $dari, ?Carbon $sampaiEksklusif)
+    {
+        $query = DB::table('transaksi');
+
+        if ($dari && $sampaiEksklusif) {
+            $query->where('waktu_transaksi', '>=', $dari->toDateString())
+                ->where('waktu_transaksi', '<', $sampaiEksklusif->toDateString());
+        }
+
+        return $query->select('metode_bayar', DB::raw('count(*) as jumlah'))
+            ->groupBy('metode_bayar')
+            ->get();
+    }
+
+    /**
+     * Pendapatan per layanan (semua jenis) dalam [dari, sampaiEksklusif),
+     * diurutkan dari pendapatan terbesar. Dipakai di dashboard Manajer & Finance.
+     */
+    protected function pendapatanPerLayanan(?Carbon $dari, ?Carbon $sampaiEksklusif)
+    {
+        $query = DB::table('detail_transaksi as d')
+            ->join('layanan as l', 'l.id_layanan', '=', 'd.id_layanan')
+            ->join('transaksi as t', 't.id_transaksi', '=', 'd.id_transaksi');
+
+        if ($dari && $sampaiEksklusif) {
+            $query->where('t.waktu_transaksi', '>=', $dari->toDateString())
+                ->where('t.waktu_transaksi', '<', $sampaiEksklusif->toDateString());
+        }
+
+        return $query->select('l.nama_layanan')
+            ->selectRaw('SUM(d.jumlah) as jumlah_terjual')
+            ->selectRaw('SUM(d.jumlah * d.harga_satuan) as total_rupiah')
+            ->groupBy('l.nama_layanan')
+            ->orderByDesc('total_rupiah')
+            ->get();
+    }
+
+    /**
+     * Jumlah pengunjung (tiket terjual) per wahana dalam [dari, sampaiEksklusif),
+     * berbasis tgl_kunjungan (tanggal kunjungan sebenarnya, bukan tanggal beli).
+     * Hanya layanan berjenis 'Wahana' yang pernah dijual langsung (lihat
+     * detail_transaksi) yang ikut terhitung di sini.
+     */
+    protected function pengunjungPerWahana(?Carbon $dari, ?Carbon $sampaiEksklusif)
+    {
+        $query = DB::table('tiket as tk')
+            ->join('detail_transaksi as d', function ($j) {
+                $j->on('d.id_transaksi', '=', 'tk.id_transaksi')
+                    ->on('d.no_urut', '=', 'tk.no_urut');
+            })
+            ->join('layanan as l', 'l.id_layanan', '=', 'd.id_layanan')
+            ->where('l.jenis_layanan', 'Wahana');
+
+        if ($dari && $sampaiEksklusif) {
+            $query->where('tk.tgl_kunjungan', '>=', $dari->toDateString())
+                ->where('tk.tgl_kunjungan', '<', $sampaiEksklusif->toDateString());
+        }
+
+        return $query->select('l.nama_layanan')
+            ->selectRaw('COUNT(*) as jumlah_pengunjung')
+            ->groupBy('l.nama_layanan')
+            ->orderByDesc('jumlah_pengunjung')
+            ->get();
     }
 
     /**
