@@ -378,12 +378,18 @@ small, .text-muted { color: var(--muted); }
 .stat { position: relative; overflow: hidden; background: var(--surface); border: 1px solid var(--line-soft);
   border-radius: var(--radius); padding: var(--s-5); box-shadow: var(--shadow-sm); }
 .stat .label { display: block; padding-right: 52px; color: var(--muted); font-weight: 600; font-size: var(--fs-sm); }
-.stat .value { display: block; font-size: var(--fs-2xl); font-weight: 800; color: var(--charcoal); margin-top: var(--s-1); font-variant-numeric: tabular-nums; }
+.stat .value {
+  display: block; font-size: clamp(1.1rem, 0.75rem + 1.4vw, var(--fs-2xl)); font-weight: 800;
+  color: var(--charcoal); margin-top: var(--s-1); font-variant-numeric: tabular-nums;
+  line-height: 1.2; overflow-wrap: anywhere; word-break: break-word;
+}
 .stat .stat-icon { position: absolute; right: var(--s-4); top: var(--s-4); width: 40px; height: 40px; border-radius: 12px;
   display: grid; place-items: center; background: var(--mint); color: var(--teal); }
 .stat.is-pink .stat-icon { background: var(--blush); color: var(--pink-ink); }
 .stat.is-warn .stat-icon { background: var(--warning-bg); color: var(--warning); }
-.stat .delta { font-size: var(--fs-xs); color: var(--muted); }
+.stat .delta { font-size: var(--fs-xs); color: var(--muted); margin-top: 4px; }
+.stat .delta.is-up { color: var(--success); }
+.stat .delta.is-down { color: var(--danger); }
 .stat::after { content: ""; position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: var(--turquoise); opacity: .9; }
 .stat.is-pink::after { background: var(--pink); }
 .stat.is-warn::after { background: #F3B23E; }
