@@ -9,7 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
 </head>
-<body>
+<body class="int">
     @include('partials.icons')
 
     <a href="#konten" class="skip-link">Lewati ke konten</a>
@@ -65,11 +65,19 @@
                 </a>
             </nav>
 
+            @php($labelPeran = config('akun.label_peran')[session('peran')] ?? session('peran'))
             <div class="user-box">
                 <b>{{ session('nama') }}</b>
-                <span class="mono">{{ session('id_karyawan') }}</span><br>
-                <span>{{ session('nama_departemen') }}</span>
-                <span class="role-pill">{{ config('akun.label_peran')[session('peran')] ?? session('peran') }}</span>
+                <span class="mono">{{ session('id_karyawan') }}</span>
+                <div style="margin-top:4px;">
+                    <span class="role-pill">
+                        @if (session('nama_departemen') && session('nama_departemen') !== $labelPeran)
+                            {{ session('nama_departemen') }} &middot; {{ $labelPeran }}
+                        @else
+                            {{ $labelPeran }}
+                        @endif
+                    </span>
+                </div>
             </div>
 
             <div class="logout">

@@ -54,8 +54,8 @@
                             <td class="mono">{{ $r->id_reservasi }}</td>
                             <td>{{ $r->nama_pelanggan }}</td>
                             <td>{{ $r->nama_layanan }} #{{ $r->no_unit }}</td>
-                            <td>{{ $r->tgl_check_in }}</td>
-                            <td>{{ $r->tgl_check_out }}</td>
+                            <td><x-tgl :tanggal="$r->tgl_check_in" /></td>
+                            <td><x-tgl :tanggal="$r->tgl_check_out" /></td>
                             <td>@include('partials.badge-status', ['status' => $r->status_reservasi])</td>
                             <td class="actions">
                                 <a class="btn btn-ghost btn-icon btn-sm" href="{{ route('internal.reservasi.edit', $r->id_reservasi) }}" aria-label="Ubah reservasi {{ $r->id_reservasi }}">

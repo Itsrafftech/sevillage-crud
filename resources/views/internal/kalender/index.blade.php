@@ -171,7 +171,7 @@
                     'Dipesan': 'badge-dipesan',
                     'Dibayar': 'badge-dibayar',
                     'Check-in': 'badge-checkin',
-                    'Perawatan': 'badge-dibatalkan',
+                    'Perawatan': 'badge-perawatan',
                 }[status] || 'badge-aktif';
 
                 var html = '<span class="unit-nama">' + u.nama_layanan + ' #' + u.no_unit + '</span>';

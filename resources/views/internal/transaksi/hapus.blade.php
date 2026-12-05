@@ -22,7 +22,7 @@
                 <tbody>
                     <tr><th>Kode</th><td class="mono">{{ $transaksi->id_transaksi }}</td></tr>
                     <tr><th>Pelanggan</th><td>{{ $transaksi->nama_pelanggan }}</td></tr>
-                    <tr><th>Waktu</th><td>{{ $transaksi->waktu_transaksi }}</td></tr>
+                    <tr><th>Waktu</th><td><x-tgl :tanggal="$transaksi->waktu_transaksi" :waktu="true" /></td></tr>
                     <tr><th>Kanal</th><td>{{ $transaksi->kanal_pemesanan }}</td></tr>
                     <tr><th>Metode</th><td>{{ $transaksi->metode_bayar }}</td></tr>
                 </tbody>

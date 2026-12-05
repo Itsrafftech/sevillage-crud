@@ -31,12 +31,15 @@
         <div class="card">
             <h3>Transaksi per Kanal Pemesanan</h3>
             <div class="bars">
-                @php $maxKanal = $perKanal->max('jumlah') ?: 1; @endphp
+                @php
+                    $maxKanal = $perKanal->max('jumlah') ?: 1;
+                    $totalKanal = $perKanal->sum('jumlah');
+                @endphp
                 @foreach ($perKanal as $k)
                     <div class="bar-row">
                         <span>{{ $k->kanal_pemesanan }}</span>
                         <progress value="{{ $k->jumlah }}" max="{{ $maxKanal }}"></progress>
-                        <span class="num">{{ $k->jumlah }}</span>
+                        <span class="num">{{ $k->jumlah }} <small class="pct">({{ $totalKanal > 0 ? round($k->jumlah / $totalKanal * 100) : 0 }}%)</small></span>
                     </div>
                 @endforeach
             </div>
@@ -45,12 +48,15 @@
         <div class="card">
             <h3>Transaksi per Metode Bayar</h3>
             <div class="bars">
-                @php $maxMetode = $perMetode->max('jumlah') ?: 1; @endphp
+                @php
+                    $maxMetode = $perMetode->max('jumlah') ?: 1;
+                    $totalMetode = $perMetode->sum('jumlah');
+                @endphp
                 @foreach ($perMetode as $m)
                     <div class="bar-row">
                         <span>{{ $m->metode_bayar }}</span>
-                        <progress class="pink" value="{{ $m->jumlah }}" max="{{ $maxMetode }}"></progress>
-                        <span class="num">{{ $m->jumlah }}</span>
+                        <progress value="{{ $m->jumlah }}" max="{{ $maxMetode }}"></progress>
+                        <span class="num">{{ $m->jumlah }} <small class="pct">({{ $totalMetode > 0 ? round($m->jumlah / $totalMetode * 100) : 0 }}%)</small></span>
                     </div>
                 @endforeach
             </div>
@@ -67,7 +73,7 @@
                         <tr>
                             <td class="mono">{{ $t->id_transaksi }}</td>
                             <td>{{ $t->nama_pelanggan }}</td>
-                            <td>{{ $t->waktu_transaksi }}</td>
+                            <td><x-tgl :tanggal="$t->waktu_transaksi" :waktu="true" /></td>
                             <td>{{ $t->kanal_pemesanan }}</td>
                             <td>{{ $t->metode_bayar }}</td>
                         </tr>

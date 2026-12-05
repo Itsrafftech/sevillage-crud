@@ -46,8 +46,8 @@
                         <td class="mono">{{ $r->id_reservasi }}</td>
                         <td>{{ $r->nama_pelanggan }}</td>
                         <td>{{ $r->nama_layanan }} #{{ $r->no_unit }}</td>
-                        <td>{{ $r->tgl_check_in }}</td>
-                        <td>{{ $r->tgl_check_out }}</td>
+                        <td><x-tgl :tanggal="$r->tgl_check_in" /></td>
+                        <td><x-tgl :tanggal="$r->tgl_check_out" /></td>
                         <td class="num">{{ $r->lama_menginap }}</td>
                         <td class="num">{{ $r->jumlah_tamu }}</td>
                         <td>@include('partials.badge-status', ['status' => $r->status_reservasi])</td>
@@ -56,7 +56,7 @@
                                 <a class="btn btn-ghost btn-icon btn-sm" href="{{ route('internal.reservasi.edit', $r->id_reservasi) }}" aria-label="Ubah reservasi {{ $r->id_reservasi }}">
                                     <svg class="icon" aria-hidden="true"><use href="#i-pencil"></use></svg>
                                 </a>
-                                <a class="btn btn-ghost btn-icon btn-sm" href="{{ route('internal.reservasi.konfirmasi_hapus', $r->id_reservasi) }}" aria-label="Hapus reservasi {{ $r->id_reservasi }}" style="color:var(--danger);">
+                                <a class="btn btn-ghost btn-icon btn-sm" href="{{ route('internal.reservasi.konfirmasi_hapus', $r->id_reservasi) }}" aria-label="Hapus reservasi {{ $r->id_reservasi }}" style="color:var(--int-danger);">
                                     <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
                                 </a>
                             </td>

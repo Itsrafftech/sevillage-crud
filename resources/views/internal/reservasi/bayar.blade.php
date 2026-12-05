@@ -10,7 +10,7 @@
         </div>
     </div>
 
-    <div class="confirm" style="max-width:640px;">
+    <div class="card" style="max-width:640px;">
         <h3>
             <svg class="icon" aria-hidden="true" style="vertical-align:-4px;"><use href="#i-wallet"></use></svg>
             Konfirmasi Pembayaran
@@ -23,8 +23,8 @@
                     <tr><th>Kode</th><td class="mono">{{ $reservasi->id_reservasi }}</td></tr>
                     <tr><th>Pelanggan</th><td>{{ $reservasi->nama_pelanggan }}</td></tr>
                     <tr><th>Unit</th><td>{{ $reservasi->nama_layanan }} #{{ $reservasi->no_unit }}</td></tr>
-                    <tr><th>Check-in</th><td>{{ $reservasi->tgl_check_in }}</td></tr>
-                    <tr><th>Check-out</th><td>{{ $reservasi->tgl_check_out }}</td></tr>
+                    <tr><th>Check-in</th><td><x-tgl :tanggal="$reservasi->tgl_check_in" /></td></tr>
+                    <tr><th>Check-out</th><td><x-tgl :tanggal="$reservasi->tgl_check_out" /></td></tr>
                     <tr><th>Malam</th><td>{{ $reservasi->lama_menginap }}</td></tr>
                 </tbody>
             </table>
@@ -44,7 +44,7 @@
 
             <div class="form-actions" style="border-top:none; padding-top:0; justify-content:flex-start;">
                 <a href="{{ route('internal.dashboard') }}" class="btn btn-ghost">Batal</a>
-                <button type="submit" class="btn btn-accent">Tandai Dibayar</button>
+                <button type="submit" class="btn btn-primary">Tandai Dibayar</button>
             </div>
         </form>
     </div>

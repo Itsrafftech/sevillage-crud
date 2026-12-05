@@ -36,12 +36,15 @@
     <div class="card" style="margin-bottom:var(--s-5);">
         <h3>Transaksi per Metode Bayar</h3>
         <div class="bars">
-            @php $maxMetode = $perMetode->max('jumlah') ?: 1; @endphp
+            @php
+                $maxMetode = $perMetode->max('jumlah') ?: 1;
+                $totalMetode = $perMetode->sum('jumlah');
+            @endphp
             @foreach ($perMetode as $m)
                 <div class="bar-row">
                     <span>{{ $m->metode_bayar }}</span>
                     <progress value="{{ $m->jumlah }}" max="{{ $maxMetode }}"></progress>
-                    <span class="num">{{ $m->jumlah }}</span>
+                    <span class="num">{{ $m->jumlah }} <small class="pct">({{ $totalMetode > 0 ? round($m->jumlah / $totalMetode * 100) : 0 }}%)</small></span>
                 </div>
             @endforeach
         </div>
@@ -60,10 +63,10 @@
                             <td class="mono">{{ $r->id_reservasi }}</td>
                             <td>{{ $r->nama_pelanggan }}</td>
                             <td>{{ $r->nama_layanan }} #{{ $r->no_unit }}</td>
-                            <td>{{ $r->tgl_check_in }}</td>
-                            <td>{{ $r->tgl_check_out }}</td>
+                            <td><x-tgl :tanggal="$r->tgl_check_in" /></td>
+                            <td><x-tgl :tanggal="$r->tgl_check_out" /></td>
                             <td class="actions">
-                                <a href="{{ route('internal.reservasi.konfirmasi_bayar', $r->id_reservasi) }}" class="btn btn-accent btn-sm">Tandai Dibayar</a>
+                                <a href="{{ route('internal.reservasi.konfirmasi_bayar', $r->id_reservasi) }}" class="btn btn-outline btn-sm">Tandai Dibayar</a>
                             </td>
                         </tr>
                     @empty

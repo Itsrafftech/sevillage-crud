@@ -105,12 +105,15 @@
         <div class="card">
             <h3>Reservasi per Status</h3>
             <div class="bars">
-                @php $maxStatus = $perStatusReservasi->max('jumlah') ?: 1; @endphp
+                @php
+                    $maxStatus = $perStatusReservasi->max('jumlah') ?: 1;
+                    $totalStatus = $perStatusReservasi->sum('jumlah');
+                @endphp
                 @foreach ($perStatusReservasi as $s)
                     <div class="bar-row">
                         <span>{{ $s->status_reservasi }}</span>
                         <progress value="{{ $s->jumlah }}" max="{{ $maxStatus }}"></progress>
-                        <span class="num">{{ $s->jumlah }}</span>
+                        <span class="num">{{ $s->jumlah }} <small class="pct">({{ $totalStatus > 0 ? round($s->jumlah / $totalStatus * 100) : 0 }}%)</small></span>
                     </div>
                 @endforeach
             </div>
@@ -119,12 +122,15 @@
         <div class="card">
             <h3>Unit per Status</h3>
             <div class="bars">
-                @php $maxUnit = $perStatusUnit->max('jumlah') ?: 1; @endphp
+                @php
+                    $maxUnit = $perStatusUnit->max('jumlah') ?: 1;
+                    $totalUnitStatus = $perStatusUnit->sum('jumlah');
+                @endphp
                 @foreach ($perStatusUnit as $u)
                     <div class="bar-row">
                         <span>{{ $u->status_unit }}</span>
-                        <progress class="pink" value="{{ $u->jumlah }}" max="{{ $maxUnit }}"></progress>
-                        <span class="num">{{ $u->jumlah }}</span>
+                        <progress value="{{ $u->jumlah }}" max="{{ $maxUnit }}"></progress>
+                        <span class="num">{{ $u->jumlah }} <small class="pct">({{ $totalUnitStatus > 0 ? round($u->jumlah / $totalUnitStatus * 100) : 0 }}%)</small></span>
                     </div>
                 @endforeach
             </div>

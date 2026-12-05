@@ -237,7 +237,7 @@
                     tanggalTerisi = json.tanggalTerisi || [];
                     statusWrap.innerHTML = '';
                     if (json.unit && json.unit.status_unit === 'Perawatan') {
-                        statusWrap.innerHTML = '<span class="mini-kalender-status" style="background:var(--blush); color:var(--pink-ink);">Unit ini sedang Perawatan &mdash; tidak dapat dipesan.</span>';
+                        statusWrap.innerHTML = '<span class="mini-kalender-status" style="background:#FEFCE8; color:#854D0E;">Unit ini sedang Perawatan &mdash; tidak dapat dipesan.</span>';
                     }
                     renderMiniGrid();
                     cekBentrok();

@@ -23,8 +23,8 @@
                     <tr><th>Kode</th><td class="mono">{{ $reservasi->id_reservasi }}</td></tr>
                     <tr><th>Pelanggan</th><td>{{ $reservasi->nama_pelanggan }}</td></tr>
                     <tr><th>Unit</th><td>{{ $reservasi->nama_layanan }} #{{ $reservasi->no_unit }}</td></tr>
-                    <tr><th>Check-in</th><td>{{ $reservasi->tgl_check_in }}</td></tr>
-                    <tr><th>Check-out</th><td>{{ $reservasi->tgl_check_out }}</td></tr>
+                    <tr><th>Check-in</th><td><x-tgl :tanggal="$reservasi->tgl_check_in" /></td></tr>
+                    <tr><th>Check-out</th><td><x-tgl :tanggal="$reservasi->tgl_check_out" /></td></tr>
                     <tr><th>Status</th><td>@include('partials.badge-status', ['status' => $reservasi->status_reservasi])</td></tr>
                 </tbody>
             </table>

@@ -44,7 +44,7 @@
                     <tr>
                         <td class="mono">{{ $t->id_transaksi }}</td>
                         <td>{{ $t->nama_pelanggan }}</td>
-                        <td>{{ $t->waktu_transaksi }}</td>
+                        <td><x-tgl :tanggal="$t->waktu_transaksi" :waktu="true" /></td>
                         <td>{{ $t->kanal_pemesanan }}</td>
                         <td>{{ $t->metode_bayar }}</td>
                         <td>{{ $t->ringkasan }}</td>
@@ -57,7 +57,7 @@
                                     <a class="btn btn-ghost btn-icon btn-sm" href="{{ route('internal.transaksi.edit', $t->id_transaksi) }}" aria-label="Ubah transaksi {{ $t->id_transaksi }}">
                                         <svg class="icon" aria-hidden="true"><use href="#i-pencil"></use></svg>
                                     </a>
-                                    <a class="btn btn-ghost btn-icon btn-sm" href="{{ route('internal.transaksi.konfirmasi_hapus', $t->id_transaksi) }}" aria-label="Hapus transaksi {{ $t->id_transaksi }}" style="color:var(--danger);">
+                                    <a class="btn btn-ghost btn-icon btn-sm" href="{{ route('internal.transaksi.konfirmasi_hapus', $t->id_transaksi) }}" aria-label="Hapus transaksi {{ $t->id_transaksi }}" style="color:var(--int-danger);">
                                         <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
                                     </a>
                                 @endif
