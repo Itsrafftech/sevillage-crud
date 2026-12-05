@@ -269,6 +269,30 @@ small, .text-muted { color: var(--muted); }
 .summary-box { background: var(--mint); border-radius: var(--radius-sm); padding: var(--s-4); color: var(--teal-ink); }
 .summary-box .total { font-size: var(--fs-xl); font-weight: 800; color: var(--teal-dark); }
 
+/* ---------- Mode pelanggan (tab "Pelanggan Terdaftar" / "Pelanggan Baru") ---------- */
+.mode-switch { display: flex; gap: var(--s-2); }
+.mode-switch label { flex: 1; position: relative; }
+.mode-switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.mode-switch span {
+  display: flex; align-items: center; justify-content: center; min-height: 44px;
+  border: 1.5px solid var(--line); border-radius: var(--radius-pill); font-weight: 700; font-size: var(--fs-sm);
+  color: var(--muted); transition: background var(--dur) var(--ease), color var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+.mode-switch input:checked + span { background: var(--teal); border-color: var(--teal); color: var(--white); }
+.mode-switch input:focus-visible + span { box-shadow: 0 0 0 4px rgba(17, 235, 207, .35); }
+
+/* ---------- Combobox pelanggan (dropdown bisa dicari) ---------- */
+.combobox { position: relative; }
+.combobox-list {
+  display: none; position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0;
+  max-height: 240px; overflow-y: auto; background: var(--white); border: 1.5px solid var(--line);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow-lg);
+}
+.combobox-list.is-open { display: block; }
+.combobox-item { padding: 10px 14px; font-size: var(--fs-sm); cursor: pointer; }
+.combobox-item:hover, .combobox-item.is-active { background: var(--mint); }
+.combobox-empty { padding: 10px 14px; font-size: var(--fs-sm); color: var(--muted); }
+
 /* ---------- Alert & toast ---------- */
 .alert { display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-4); border-radius: var(--radius-sm);
   font-size: var(--fs-sm); border-left: 4px solid currentColor; margin-bottom: var(--s-4); }

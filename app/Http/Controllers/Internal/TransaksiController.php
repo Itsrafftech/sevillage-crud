@@ -71,22 +71,38 @@ class TransaksiController extends Controller
 
     public function store(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'id_pelanggan' => 'required|string|exists:pelanggan,id_pelanggan',
+        $mode = $request->input('mode_pelanggan') === 'baru' ? 'baru' : 'lama';
+
+        $rules = [
             'id_layanan' => 'required|string',
             'jumlah' => 'required|integer|min:1',
             'tgl_kunjungan' => 'required|date',
             'metode_bayar' => 'required|in:'.implode(',', $this->metodeList),
             'kanal_pemesanan' => 'required|in:'.implode(',', $this->kanalList),
-        ], [
+        ];
+
+        $pesanKustom = [
             'id_pelanggan.required' => 'Pelanggan wajib dipilih.',
+            'pelanggan_baru_nama.required' => 'Nama pelanggan baru wajib diisi.',
+            'pelanggan_baru_telepon.required' => 'Nomor telepon pelanggan baru wajib diisi.',
+            'pelanggan_baru_telepon.regex' => 'Nomor telepon harus berupa 8-15 digit angka.',
             'id_layanan.required' => 'Tiket/paket wajib dipilih.',
             'jumlah.required' => 'Jumlah wajib diisi.',
             'jumlah.min' => 'Jumlah minimal 1.',
             'tgl_kunjungan.required' => 'Tanggal kunjungan wajib diisi.',
             'metode_bayar.required' => 'Metode bayar wajib dipilih.',
             'kanal_pemesanan.required' => 'Kanal pemesanan wajib dipilih.',
-        ]);
+        ];
+
+        if ($mode === 'baru') {
+            $rules['pelanggan_baru_nama'] = 'required|string|max:100';
+            $rules['pelanggan_baru_telepon'] = ['required', 'regex:/^[0-9]{8,15}$/'];
+            $rules['pelanggan_baru_rombongan'] = 'nullable|string|max:100';
+        } else {
+            $rules['id_pelanggan'] = 'required|string|exists:pelanggan,id_pelanggan';
+        }
+
+        $validator = Validator::make($request->all(), $rules, $pesanKustom);
 
         if ($validator->fails()) {
             return back()->withInput()->withErrors($validator);
@@ -116,13 +132,30 @@ class TransaksiController extends Controller
             return back()->withInput()->with('pesan_error', 'Tarif untuk layanan ini belum tersedia pada tanggal tersebut.');
         }
 
+        if ($mode === 'baru') {
+            $sudahAda = DB::table('pelanggan')->where('no_telepon', $data['pelanggan_baru_telepon'])->first();
+            if ($sudahAda) {
+                return back()->withInput()->with('pesan_error',
+                    'Nomor telepon ini sudah terdaftar atas nama "'.($sudahAda->nama ?? $sudahAda->nama_rombongan ?? $sudahAda->id_pelanggan).'". Gunakan pilihan "Pelanggan Terdaftar" untuk memilihnya.');
+            }
+        }
+
         try {
-            DB::transaction(function () use ($data, $harga) {
+            DB::transaction(function () use ($data, $harga, $layanan, $mode) {
+                $idPelanggan = $mode === 'baru'
+                    ? $this->buatPelangganBaruOts(
+                        $data['pelanggan_baru_nama'],
+                        $data['pelanggan_baru_telepon'],
+                        $layanan->jenis_layanan === 'Paket',
+                        $data['pelanggan_baru_rombongan'] ?? null
+                    )
+                    : $data['id_pelanggan'];
+
                 $idTransaksi = IdService::next('transaksi', 'id_transaksi', 'T');
 
                 DB::table('transaksi')->insert([
                     'id_transaksi' => $idTransaksi,
-                    'id_pelanggan' => $data['id_pelanggan'],
+                    'id_pelanggan' => $idPelanggan,
                     'id_karyawan' => session('id_karyawan'),
                     'waktu_transaksi' => now(),
                     'kanal_pemesanan' => $data['kanal_pemesanan'],
@@ -293,6 +326,29 @@ class TransaksiController extends Controller
             ->exists();
 
         return $adaPenginapan ? ['Loket', 'WhatsApp', 'Tiket.com'] : $this->kanalList;
+    }
+
+    /**
+     * Daftarkan pelanggan baru (walk-in/OTS) saat petugas Ticketing
+     * mendaftarkan pembeli langsung dari form Tambah Transaksi. Pembeli
+     * paket ditandai grup (is_grup), mengikuti pola pembelian paket lewat
+     * area publik (lihat PublikController::cariAtauBuatPelangganGrup).
+     */
+    protected function buatPelangganBaruOts(string $nama, string $noTelepon, bool $grup, ?string $namaRombongan): string
+    {
+        $id = IdService::next('pelanggan', 'id_pelanggan', 'P');
+
+        DB::table('pelanggan')->insert([
+            'id_pelanggan' => $id,
+            'nama' => $nama,
+            'no_telepon' => $noTelepon,
+            'is_grup' => $grup,
+            'is_tamu_penginapan' => false,
+            'is_ots' => ! $grup,
+            'nama_rombongan' => $grup ? (trim((string) $namaRombongan) !== '' ? $namaRombongan : $nama) : null,
+        ]);
+
+        return $id;
     }
 
     protected function daftarLayananTiketPaket()

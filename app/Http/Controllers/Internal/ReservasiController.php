@@ -47,7 +47,7 @@ class ReservasiController extends Controller
 
     public function store(Request $request)
     {
-        $data = $this->validasi($request);
+        $data = $this->validasi($request, null, true);
 
         if ($data instanceof \Illuminate\Http\RedirectResponse) {
             return $data;
@@ -55,9 +55,13 @@ class ReservasiController extends Controller
 
         try {
             DB::transaction(function () use ($data) {
+                $idPelanggan = $data['mode_pelanggan'] === 'baru'
+                    ? $this->buatPelangganBaruTamu($data['pelanggan_baru_nama'], $data['pelanggan_baru_telepon'], $data['pelanggan_baru_alamat'] ?? null)
+                    : $data['id_pelanggan'];
+
                 DB::table('reservasi_penginapan')->insert([
                     'id_reservasi' => IdService::next('reservasi_penginapan', 'id_reservasi', 'R'),
-                    'id_pelanggan' => $data['id_pelanggan'],
+                    'id_pelanggan' => $idPelanggan,
                     'id_layanan' => $data['id_layanan'],
                     'no_unit' => $data['no_unit'],
                     'id_karyawan' => session('id_karyawan'),
@@ -348,13 +352,42 @@ class ReservasiController extends Controller
     }
 
     /**
+     * Daftarkan pelanggan baru (walk-in) sebagai tamu penginapan, dipakai saat
+     * petugas FO mendaftarkan tamu langsung dari form Tambah Reservasi.
+     */
+    protected function buatPelangganBaruTamu(string $nama, string $noTelepon, ?string $alamat): string
+    {
+        $id = IdService::next('pelanggan', 'id_pelanggan', 'P');
+
+        DB::table('pelanggan')->insert([
+            'id_pelanggan' => $id,
+            'nama' => $nama,
+            'no_telepon' => $noTelepon,
+            'is_grup' => false,
+            'is_tamu_penginapan' => true,
+            'is_ots' => false,
+            'alamat' => $alamat ?: null,
+        ]);
+
+        return $id;
+    }
+
+    /**
      * Validasi input form reservasi. Mengembalikan array data valid,
      * atau RedirectResponse berisi pesan error bila tidak valid.
+     *
+     * $izinkanPelangganBaru hanya true dari store() (form Tambah): bila mode
+     * pelanggan "baru" dipilih, id_pelanggan diganti data pelanggan_baru_*.
      */
-    protected function validasi(Request $request, ?string $idSaatIni = null)
+    protected function validasi(Request $request, ?string $idSaatIni = null, bool $izinkanPelangganBaru = false)
     {
+        $mode = $izinkanPelangganBaru && $request->input('mode_pelanggan') === 'baru' ? 'baru' : 'lama';
+
         $pesanKustom = [
             'id_pelanggan.required' => 'Pelanggan wajib dipilih.',
+            'pelanggan_baru_nama.required' => 'Nama pelanggan baru wajib diisi.',
+            'pelanggan_baru_telepon.required' => 'Nomor telepon pelanggan baru wajib diisi.',
+            'pelanggan_baru_telepon.regex' => 'Nomor telepon harus berupa 8-15 digit angka.',
             'unit.required' => 'Unit wajib dipilih.',
             'tgl_check_in.required' => 'Tanggal check-in wajib diisi.',
             'tgl_check_out.required' => 'Tanggal check-out wajib diisi.',
@@ -364,21 +397,39 @@ class ReservasiController extends Controller
             'kanal_pemesanan.required' => 'Kanal pemesanan wajib dipilih.',
         ];
 
-        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
-            'id_pelanggan' => 'required|string',
+        $rules = [
             'unit' => 'required|string',
             'tgl_check_in' => 'required|date',
             'tgl_check_out' => 'required|date',
             'jumlah_tamu' => 'required|integer|min:1',
             'jenis_kendaraan' => 'nullable|string|max:20',
             'kanal_pemesanan' => 'required|in:'.implode(',', $this->kanalList),
-        ], $pesanKustom);
+        ];
+
+        if ($mode === 'baru') {
+            $rules['pelanggan_baru_nama'] = 'required|string|max:100';
+            $rules['pelanggan_baru_telepon'] = ['required', 'regex:/^[0-9]{8,15}$/'];
+            $rules['pelanggan_baru_alamat'] = 'nullable|string|max:150';
+        } else {
+            $rules['id_pelanggan'] = 'required|string';
+        }
+
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), $rules, $pesanKustom);
 
         if ($validator->fails()) {
             return back()->withInput()->withErrors($validator);
         }
 
         $data = $validator->validated();
+        $data['mode_pelanggan'] = $mode;
+
+        if ($mode === 'baru') {
+            $sudahAda = DB::table('pelanggan')->where('no_telepon', $data['pelanggan_baru_telepon'])->first();
+            if ($sudahAda) {
+                return back()->withInput()->with('pesan_error',
+                    'Nomor telepon ini sudah terdaftar atas nama "'.($sudahAda->nama ?? $sudahAda->nama_rombongan ?? $sudahAda->id_pelanggan).'". Gunakan pilihan "Pelanggan Terdaftar" untuk memilihnya.');
+            }
+        }
 
         [$idLayanan, $noUnit] = array_pad(explode('|', $data['unit']), 2, null);
 
