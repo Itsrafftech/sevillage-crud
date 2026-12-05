@@ -44,6 +44,13 @@
                     </a>
                 @endif
 
+                @if (in_array(session('peran'), ['fo', 'tix', 'mgr']))
+                    <a href="{{ route('internal.kalender.index') }}" @if(request()->routeIs('internal.kalender.*')) aria-current="page" @endif>
+                        <svg class="icon" aria-hidden="true"><use href="#i-calendar-check"></use></svg>
+                        Kalender Glamping
+                    </a>
+                @endif
+
                 @if (in_array(session('peran'), ['tix', 'fin', 'mgr']))
                     <a href="{{ route('internal.transaksi.index') }}" @if(request()->routeIs('internal.transaksi.*')) aria-current="page" @endif>
                         <svg class="icon" aria-hidden="true"><use href="#i-receipt"></use></svg>

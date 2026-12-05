@@ -404,6 +404,58 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, var(--teal), va
 progress.pink::-webkit-progress-value { background: linear-gradient(90deg, var(--pink-ink), var(--pink)); }
 progress.pink::-moz-progress-bar { background: linear-gradient(90deg, var(--pink-ink), var(--pink)); }
 
+/* ---------- Kalender ketersediaan ---------- */
+.kalender-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-4); flex-wrap: wrap; }
+.kalender-bulan { font-weight: 800; font-size: var(--fs-lg); color: var(--heading); min-width: 160px; text-align: center; }
+.kalender-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--s-2); }
+.kalender-grid .dow {
+  text-align: center; font-size: var(--fs-xs); font-weight: 700; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .05em; padding-bottom: var(--s-1);
+}
+.kalender-day {
+  position: relative; border-radius: var(--radius-sm); border: 1.5px solid var(--line);
+  background: var(--surface); min-height: 64px; padding: var(--s-2);
+  display: flex; flex-direction: column; gap: 4px; text-align: left;
+  font: inherit; cursor: pointer; transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.kalender-day:hover { transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+.kalender-day .tgl { font-weight: 700; font-size: var(--fs-sm); }
+.kalender-day .frac { font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; }
+.kalender-day.is-blank { visibility: hidden; pointer-events: none; }
+.kalender-day.is-empty { background: var(--mint); border-color: transparent; }
+.kalender-day.is-partial { background: var(--warning-bg); border-color: transparent; }
+.kalender-day.is-full { background: var(--pink); border-color: transparent; }
+.kalender-day.is-full .tgl, .kalender-day.is-full .frac { color: var(--white); }
+.kalender-day.is-past { opacity: .55; }
+.kalender-day.is-selected { outline: 3px solid var(--teal); outline-offset: 1px; }
+.kalender-legend { display: flex; gap: var(--s-4); flex-wrap: wrap; margin-top: var(--s-4); font-size: var(--fs-xs); color: var(--muted); }
+.kalender-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.kalender-legend .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 1px solid var(--line); }
+.dot-empty { background: var(--mint); }
+.dot-partial { background: var(--warning-bg); }
+.dot-full { background: var(--pink); }
+.dot-perawatan { background: var(--line-soft); }
+.kalender-panel-list { display: flex; flex-direction: column; gap: var(--s-3); max-height: 520px; overflow-y: auto; }
+.kalender-panel-item { border: 1px solid var(--line-soft); border-radius: var(--radius-sm); padding: var(--s-3); font-size: var(--fs-sm); }
+.kalender-panel-item .unit-nama { font-weight: 700; display: block; margin-bottom: 2px; }
+.kalender-panel-item .unit-info { color: var(--muted); font-size: var(--fs-xs); }
+@media (max-width: 640px) {
+  .kalender-day { min-height: 48px; padding: 6px; }
+  .kalender-day .tgl { font-size: var(--fs-xs); }
+  .kalender-grid .dow { font-size: 10px; }
+}
+
+/* Mini-kalender unit (form reservasi) */
+.mini-kalender { margin-top: var(--s-2); }
+.mini-kalender .kalender-day { min-height: 38px; padding: 4px; font-size: var(--fs-xs); }
+.mini-kalender .kalender-day .frac { display: none; }
+.mini-kalender .kalender-day.is-terisi { background: var(--blush); color: var(--pink-ink); border-color: transparent; cursor: not-allowed; opacity: .85; }
+.mini-kalender .kalender-day.is-dipilih { background: var(--teal); border-color: var(--teal); }
+.mini-kalender .kalender-day.is-dipilih .tgl { color: var(--white); }
+.mini-kalender .kalender-day.is-rentang { background: var(--mint); }
+.mini-kalender .kalender-day.is-rentang.is-terisi { background: var(--blush); }
+.mini-kalender-status { font-size: var(--fs-xs); font-weight: 700; padding: 6px 10px; border-radius: var(--radius-sm); margin-bottom: var(--s-2); display: inline-block; }
+
 /* ---------- Login ---------- */
 .auth { min-height: 100vh; display: grid; grid-template-columns: 1fr 1fr; }
 .auth-art { background: linear-gradient(160deg, var(--teal) 0%, var(--teal-dark) 100%); color: var(--white); padding: var(--s-8);

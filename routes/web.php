@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Internal\AuthController;
 use App\Http\Controllers\Internal\DashboardController;
+use App\Http\Controllers\Internal\KalenderController;
 use App\Http\Controllers\Internal\ReservasiController;
 use App\Http\Controllers\Internal\TransaksiController;
 use App\Http\Controllers\PublikController;
@@ -35,6 +36,13 @@ Route::post('/internal/logout', [AuthController::class, 'logout'])->name('intern
 Route::middleware('login')->prefix('internal')->name('internal.')->group(function () {
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    // Kalender ketersediaan glamping: lihat untuk fo & tix (petugas kasir depan),
+    // mgr hanya lihat. Read-only, tidak ada aksi ubah data.
+    Route::middleware('peran:fo,tix,mgr')->group(function () {
+        Route::get('/kalender', [KalenderController::class, 'index'])->name('kalender.index');
+        Route::get('/kalender/data', [KalenderController::class, 'data'])->name('kalender.data');
+    });
 
     // Reservasi: lihat untuk fo, fin, mgr; ubah data hanya fo
     Route::middleware('peran:fo,fin,mgr')->group(function () {

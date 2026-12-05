@@ -98,7 +98,7 @@
                     </div>
                 @endif
 
-                <x-field name="unit" label="Unit" required>
+                <x-field name="unit" label="Unit" required class="full">
                     <select id="unit" name="unit" required>
                         <option value="">-- Pilih unit --</option>
                         @foreach ($unitList as $u)
@@ -108,6 +108,30 @@
                         @endforeach
                     </select>
                 </x-field>
+
+                <div class="field full" id="panel-mini-kalender" style="display:none;">
+                    <div class="row-between">
+                        <label style="margin:0;">Ketersediaan Unit Terpilih</label>
+                        <a href="{{ route('internal.kalender.index') }}" target="_blank" class="btn btn-ghost btn-sm">Lihat kalender semua unit</a>
+                    </div>
+                    <div id="mini-kalender-status-wrap"></div>
+                    <div class="kalender-toolbar">
+                        <button type="button" class="btn btn-ghost btn-icon btn-sm" id="miniBulanSebelum" aria-label="Bulan sebelumnya">
+                            <svg class="icon" aria-hidden="true" style="width:16px;height:16px;transform:rotate(180deg);"><use href="#i-chevron-right"></use></svg>
+                        </button>
+                        <span class="kalender-bulan" id="miniLabelBulan" style="font-size:var(--fs-sm);">&nbsp;</span>
+                        <button type="button" class="btn btn-ghost btn-icon btn-sm" id="miniBulanBerikut" aria-label="Bulan berikutnya">
+                            <svg class="icon" aria-hidden="true" style="width:16px;height:16px;"><use href="#i-chevron-right"></use></svg>
+                        </button>
+                    </div>
+                    <div class="kalender-grid mini-kalender" id="miniKalenderGrid">
+                        <div class="dow">Min</div><div class="dow">Sen</div><div class="dow">Sel</div>
+                        <div class="dow">Rab</div><div class="dow">Kam</div><div class="dow">Jum</div><div class="dow">Sab</div>
+                    </div>
+                    <p class="hint">Klik tanggal check-in, lalu tanggal check-out. Tanggal berwarna pink muda sudah terisi.</p>
+                </div>
+
+                <div id="peringatan-bentrok" class="alert alert-error full" style="display:none; grid-column: 1 / -1;"></div>
 
                 <x-field name="tgl_check_in" label="Tanggal Check-in" required>
                     <input type="date" id="tgl_check_in" name="tgl_check_in" value="{{ old('tgl_check_in', $reservasi->tgl_check_in ?? '') }}" required>
@@ -155,6 +179,159 @@
             </div>
         </form>
     </div>
+
+    <script type="application/json" id="data-kalender-url">{!! json_encode(route('internal.kalender.data')) !!}</script>
+    <script type="application/json" id="data-reservasi-saat-ini">{!! json_encode($reservasi->id_reservasi ?? null) !!}</script>
+    <script>
+    (function () {
+        var urlData = JSON.parse(document.getElementById('data-kalender-url').textContent);
+        var idReservasiSaatIni = JSON.parse(document.getElementById('data-reservasi-saat-ini').textContent);
+        var bulanNama = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+        var selectUnit = document.getElementById('unit');
+        var panel = document.getElementById('panel-mini-kalender');
+        var grid = document.getElementById('miniKalenderGrid');
+        var labelBulan = document.getElementById('miniLabelBulan');
+        var statusWrap = document.getElementById('mini-kalender-status-wrap');
+        var inputCheckIn = document.getElementById('tgl_check_in');
+        var inputCheckOut = document.getElementById('tgl_check_out');
+        var peringatan = document.getElementById('peringatan-bentrok');
+
+        var bulanTampil = null;
+        var tanggalTerisi = [];
+        var unitAktif = null;
+        var pemilihanAwal = null; // tanggal check-in sementara saat memilih dari kalender
+
+        function formatTanggal(d) {
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+
+        function muatUnit() {
+            var val = selectUnit.value;
+            if (!val) {
+                panel.style.display = 'none';
+                tanggalTerisi = [];
+                unitAktif = null;
+                return;
+            }
+            var parts = val.split('|');
+            unitAktif = { idLayanan: parts[0], noUnit: parts[1] };
+
+            var dasar = inputCheckIn.value ? new Date(inputCheckIn.value + 'T00:00:00') : new Date();
+            bulanTampil = new Date(dasar.getFullYear(), dasar.getMonth(), 1);
+            panel.style.display = '';
+            muatBulanUnit();
+        }
+
+        function muatBulanUnit() {
+            if (!unitAktif) return;
+            var kunci = bulanTampil.getFullYear() + '-' + String(bulanTampil.getMonth() + 1).padStart(2, '0');
+            labelBulan.textContent = bulanNama[bulanTampil.getMonth()] + ' ' + bulanTampil.getFullYear();
+
+            var urlLengkap = urlData + '?bulan=' + kunci + '&id_layanan=' + encodeURIComponent(unitAktif.idLayanan) + '&no_unit=' + encodeURIComponent(unitAktif.noUnit);
+            if (idReservasiSaatIni) urlLengkap += '&kecuali=' + encodeURIComponent(idReservasiSaatIni);
+
+            fetch(urlLengkap)
+                .then(function (res) { return res.json(); })
+                .then(function (json) {
+                    tanggalTerisi = json.tanggalTerisi || [];
+                    statusWrap.innerHTML = '';
+                    if (json.unit && json.unit.status_unit === 'Perawatan') {
+                        statusWrap.innerHTML = '<span class="mini-kalender-status" style="background:var(--blush); color:var(--pink-ink);">Unit ini sedang Perawatan &mdash; tidak dapat dipesan.</span>';
+                    }
+                    renderMiniGrid();
+                    cekBentrok();
+                });
+        }
+
+        function renderMiniGrid() {
+            Array.from(grid.querySelectorAll('.kalender-day')).forEach(function (el) { el.remove(); });
+
+            var tahun = bulanTampil.getFullYear();
+            var bulan = bulanTampil.getMonth();
+            var jumlahHari = new Date(tahun, bulan + 1, 0).getDate();
+            var offset = new Date(tahun, bulan, 1).getDay();
+
+            for (var i = 0; i < offset; i++) {
+                var kosong = document.createElement('div');
+                kosong.className = 'kalender-day is-blank';
+                grid.appendChild(kosong);
+            }
+
+            for (var tgl = 1; tgl <= jumlahHari; tgl++) {
+                var tanggalObj = new Date(tahun, bulan, tgl);
+                var kunciTanggal = formatTanggal(tanggalObj);
+                var terisi = tanggalTerisi.indexOf(kunciTanggal) > -1;
+
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'kalender-day';
+                if (terisi) btn.classList.add('is-terisi');
+                if (kunciTanggal === inputCheckIn.value || kunciTanggal === inputCheckOut.value) btn.classList.add('is-dipilih');
+                else if (inputCheckIn.value && inputCheckOut.value && kunciTanggal > inputCheckIn.value && kunciTanggal < inputCheckOut.value) btn.classList.add('is-rentang');
+
+                var spanTgl = document.createElement('span');
+                spanTgl.className = 'tgl';
+                spanTgl.textContent = tgl;
+                btn.appendChild(spanTgl);
+
+                btn.addEventListener('click', function (kunci, sudahTerisi) {
+                    return function () { pilihTanggal(kunci, sudahTerisi); };
+                }(kunciTanggal, terisi));
+
+                grid.appendChild(btn);
+            }
+        }
+
+        function pilihTanggal(kunci, sudahTerisi) {
+            if (!pemilihanAwal || (inputCheckIn.value && inputCheckOut.value)) {
+                // Mulai pemilihan baru: set check-in.
+                inputCheckIn.value = kunci;
+                inputCheckOut.value = '';
+                pemilihanAwal = kunci;
+            } else if (kunci <= pemilihanAwal) {
+                inputCheckIn.value = kunci;
+                inputCheckOut.value = '';
+                pemilihanAwal = kunci;
+            } else {
+                inputCheckOut.value = kunci;
+            }
+            renderMiniGrid();
+            cekBentrok();
+        }
+
+        function cekBentrok() {
+            if (!inputCheckIn.value || !inputCheckOut.value || !unitAktif) {
+                peringatan.style.display = 'none';
+                return;
+            }
+            var bentrok = tanggalTerisi.some(function (t) {
+                return t >= inputCheckIn.value && t < inputCheckOut.value;
+            });
+            if (bentrok) {
+                peringatan.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-alert-triangle"></use></svg><span>Rentang tanggal ini bertabrakan dengan reservasi lain pada unit yang sama. Pilih tanggal lain.</span>';
+                peringatan.style.display = 'flex';
+            } else {
+                peringatan.style.display = 'none';
+            }
+        }
+
+        document.getElementById('miniBulanSebelum').addEventListener('click', function () {
+            bulanTampil = new Date(bulanTampil.getFullYear(), bulanTampil.getMonth() - 1, 1);
+            muatBulanUnit();
+        });
+        document.getElementById('miniBulanBerikut').addEventListener('click', function () {
+            bulanTampil = new Date(bulanTampil.getFullYear(), bulanTampil.getMonth() + 1, 1);
+            muatBulanUnit();
+        });
+
+        selectUnit.addEventListener('change', function () { pemilihanAwal = null; muatUnit(); });
+        inputCheckIn.addEventListener('change', function () { pemilihanAwal = inputCheckIn.value || null; renderMiniGrid(); cekBentrok(); });
+        inputCheckOut.addEventListener('change', function () { renderMiniGrid(); cekBentrok(); });
+
+        if (selectUnit.value) muatUnit();
+    })();
+    </script>
 
     @unless ($reservasi)
         <script>
